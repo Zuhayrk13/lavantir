@@ -1,11 +1,12 @@
 import Mapbox from '@rnmapbox/maps';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 
 import { useMyDiscoveries, useSpots } from '@/data/hooks';
 import type { LngLat, Spot } from '@/data/types';
 import { REVEAL_RADIUS_M } from '@/lib/geo';
+import { singleFlight } from '@/lib/singleFlight';
 import { useTheme } from '@/ui';
 
 import { cameraForSpot, FLY_IN_DURATION_MS, FLY_IN_START, ISLAND_OVERVIEW } from './camera';
@@ -65,23 +66,29 @@ function IslandMap() {
     camera.current?.setCamera({ ...cameraForSpot(spot), animationMode: 'flyTo' });
   }, []);
 
-  const unlock = useCallback(
-    async (spot: Spot) => {
-      if (discoveredIds.has(spot.id)) return;
-      // Start the reveal first so the new hole never flashes at full size before animating.
-      startReveal(spot.id);
-      await discover(spot.id);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      // Pull back so the colour visibly spreads across the surrounding area.
-      camera.current?.setCamera({
-        centerCoordinate: spot.coordinate,
-        zoomLevel: 12.6,
-        pitch: 55,
-        animationDuration: 1200,
-        animationMode: 'easeTo',
-      });
-      setCelebrating(spot);
-    },
+  const unlock = useMemo(
+    () =>
+      singleFlight(async (spot: Spot) => {
+        if (discoveredIds.has(spot.id)) return;
+        // Start the reveal first so the new hole never flashes at full size before animating.
+        startReveal(spot.id);
+        try {
+          await discover(spot.id);
+        } catch {
+          Alert.alert('Could not save your discovery', 'Please try again.');
+          return;
+        }
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        // Pull back so the colour visibly spreads across the surrounding area.
+        camera.current?.setCamera({
+          centerCoordinate: spot.coordinate,
+          zoomLevel: 12.6,
+          pitch: 55,
+          animationDuration: 1200,
+          animationMode: 'easeTo',
+        });
+        setCelebrating(spot);
+      }),
     [discover, discoveredIds, startReveal],
   );
   const endCelebration = useCallback(() => setCelebrating(null), []);
@@ -129,7 +136,7 @@ function IslandMap() {
         userLocation={location.coordinate}
         onClose={() => selected && showIsland()}
         onUnlock={unlock}
-        onRequestLocation={() => (location.permission === 'denied' ? Linking.openSettings() : location.retry())}
+        onRequestLocation={() => (location.canAskAgain ? location.retry() : Linking.openSettings())}
       />
       {celebrating ? (
         <UnlockCelebration

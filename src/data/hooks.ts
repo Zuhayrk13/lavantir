@@ -11,27 +11,35 @@ export type AsyncResult<T> = { data: T | undefined; loading: boolean; error: Err
 
 function useAsync<T>(load: (repos: Repositories) => Promise<T>, deps: unknown[]): AsyncResult<T> {
   const repos = useRepositories();
-  const [state, setState] = useState<{ data: T | undefined; loading: boolean; error: Error | null }>({
+  const [tick, setTick] = useState(0);
+  // Results are tagged with the request they belong to, so data from a previous request is never shown.
+  const key = JSON.stringify(deps);
+  const [state, setState] = useState<{ key: string | null; data: T | undefined; error: Error | null }>({
+    key: null,
     data: undefined,
-    loading: true,
     error: null,
   });
-  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    setState((s) => ({ ...s, loading: true }));
     load(repos).then(
-      (data) => alive && setState({ data, loading: false, error: null }),
-      (error: Error) => alive && setState((s) => ({ ...s, loading: false, error })),
+      (data) => alive && setState({ key, data, error: null }),
+      (error: Error) => alive && setState({ key, data: undefined, error }),
     );
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repos, tick, ...deps]);
+  }, [repos, tick, key]);
 
-  return { ...state, refresh: () => setTick((t) => t + 1) };
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+  const current = state.key === key;
+  return {
+    data: current ? state.data : undefined,
+    error: current ? state.error : null,
+    loading: !current,
+    refresh,
+  };
 }
 
 export const useSpots = () => useAsync((r) => r.spots.list(), []);
