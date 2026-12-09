@@ -1,6 +1,6 @@
 import Mapbox from '@rnmapbox/maps';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { useMyDiscoveries, useSpots } from '@/data/hooks';
 import type { LngLat, Spot } from '@/data/types';
@@ -13,6 +13,7 @@ import { FogLayer } from './FogLayer';
 import { MapOverlay } from './MapOverlay';
 import { MissingTokenNotice } from './MissingTokenNotice';
 import { SpotPin } from './SpotPin';
+import { SpotSheet } from './SpotSheet';
 import { useUserLocation } from './useUserLocation';
 
 const STYLE_LIGHT = 'mapbox://styles/mapbox/outdoors-v12';
@@ -34,7 +35,7 @@ function IslandMap() {
   const theme = useTheme();
   const camera = useRef<Mapbox.Camera>(null);
   const { data: spots = [] } = useSpots();
-  const { discoveredIds } = useMyDiscoveries();
+  const { discoveredIds, discover } = useMyDiscoveries();
   const location = useUserLocation();
   const [selected, setSelected] = useState<Spot | null>(null);
 
@@ -94,6 +95,13 @@ function IslandMap() {
         ))}
       </Mapbox.MapView>
       <MapOverlay spots={spots} discoveredCount={discoveredIds.size} onPickSpot={select} onRecenter={showIsland} />
+      <SpotSheet
+        spot={selected}
+        userLocation={location.coordinate}
+        onClose={() => selected && showIsland()}
+        onUnlock={(spot) => discover(spot.id)}
+        onRequestLocation={() => (location.permission === 'denied' ? Linking.openSettings() : location.retry())}
+      />
     </View>
   );
 }
