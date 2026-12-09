@@ -1,11 +1,5 @@
-import { View } from 'react-native';
+import { MapScreen } from '@/features/map/MapScreen';
 
-import { Text } from '@/ui';
-
-export default function Screen() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text variant="title">index</Text>
-    </View>
-  );
+export default function MapTab() {
+  return <MapScreen />;
 }
