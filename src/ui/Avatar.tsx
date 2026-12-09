@@ -1,0 +1,32 @@
+import { View } from 'react-native';
+
+import type { User } from '@/data/types';
+
+import { Text } from './Text';
+
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');
+}
+
+export function Avatar({ user, size = 40 }: { user: Pick<User, 'displayName' | 'avatarColor'>; size?: number }) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: user.avatarColor,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      <Text variant="heading" style={{ color: '#fff', fontSize: size * 0.38, lineHeight: size * 0.5 }}>
+        {initials(user.displayName)}
+      </Text>
+    </View>
+  );
+}
