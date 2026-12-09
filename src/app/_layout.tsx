@@ -14,14 +14,16 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DataProvider } from '@/data/DataProvider';
+import { usePrefs } from '@/data/prefs';
 import { useSession } from '@/data/session';
-import { ThemeProvider, useTheme } from '@/ui';
+import { ThemeProvider, ToastHost, useTheme } from '@/ui';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
   const theme = useTheme();
   const status = useSession((s) => s.status);
+  const prefsLoaded = usePrefs((s) => s.loaded);
   const [fontsLoaded] = useFonts({
     Fraunces_600SemiBold,
     PlusJakartaSans_400Regular,
@@ -29,7 +31,11 @@ function RootStack() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
-  const ready = fontsLoaded && status !== 'loading';
+  const ready = fontsLoaded && prefsLoaded && status !== 'loading';
+
+  useEffect(() => {
+    usePrefs.getState().load();
+  }, []);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -39,14 +45,25 @@ function RootStack() {
   return (
     <>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.bg } }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.bg },
+          animation: 'slide_from_right',
+        }}>
         <Stack.Protected guard={status === 'signed-in'}>
-          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="spot/[id]" />
+          <Stack.Screen name="user/[id]" />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="new-post" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={status !== 'signed-in'}>
-          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
+      <ToastHost />
     </>
   );
 }

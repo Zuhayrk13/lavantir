@@ -1,8 +1,11 @@
-import { FlatList, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLeaderboard, useSession } from '@/data/hooks';
 import { Podium } from '@/features/leaderboard/Podium';
+import { userHref } from '@/lib/routes';
 import { Avatar, ScreenHeader, Text, useTheme } from '@/ui';
 
 export default function LeaderboardScreen() {
@@ -13,7 +16,7 @@ export default function LeaderboardScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
-      <ScreenHeader title="Top explorers" subtitle="Most spots discovered" />
+      <ScreenHeader title="Top explorers" subtitle="Most spots discovered · tap anyone to follow" />
       <FlatList
         data={entries.slice(3)}
         keyExtractor={(e) => e.user.id}
@@ -24,8 +27,11 @@ export default function LeaderboardScreen() {
         renderItem={({ item }) => {
           const mine = item.user.id === me?.id;
           return (
-            <View
-              style={{
+            <Pressable
+              onPress={() => router.push(userHref(item.user.id))}
+              accessibilityRole="button"
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.7 : 1,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 12,
@@ -36,7 +42,7 @@ export default function LeaderboardScreen() {
                 backgroundColor: mine ? `${theme.colors.primary}1F` : theme.colors.surface,
                 borderWidth: mine ? 1.5 : 0,
                 borderColor: theme.colors.primary,
-              }}>
+              })}>
               <Text variant="heading" color="textMuted" style={{ width: 28, textAlign: 'center' }}>
                 {item.rank}
               </Text>
@@ -47,7 +53,8 @@ export default function LeaderboardScreen() {
               <Text variant="caption" color="textMuted">
                 {item.discoveredCount} spots
               </Text>
-            </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
+            </Pressable>
           );
         }}
       />

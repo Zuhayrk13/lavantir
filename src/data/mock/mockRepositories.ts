@@ -1,10 +1,10 @@
 import { AuthError, type Repositories } from '@/data/repositories';
-import type { Discovery, LeaderboardEntry, User } from '@/data/types';
+import type { Discovery, FeedPost, LeaderboardEntry, User, UserStats } from '@/data/types';
 
 import { SEED_FEED } from './seed/feed';
 import { SEED_RESTAURANTS } from './seed/restaurants';
 import { SEED_SPOTS } from './seed/spots';
-import { SEED_USER_DISCOVERIES, SEED_USERS } from './seed/users';
+import { SEED_FOLLOWERS, SEED_USER_DISCOVERIES, SEED_USERS } from './seed/users';
 import { readJson, removeKey, writeJson } from './storage';
 
 type StoredAccount = { user: User; passwordHash: string };
@@ -26,6 +26,7 @@ const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 export function createMockRepositories(): Repositories {
   const accounts = async () => asArray<StoredAccount>(await readJson('accounts', []));
   const discoveries = async () => asArray<Discovery>(await readJson('discoveries', []));
+  const posts = async () => asArray<FeedPost>(await readJson('posts', []));
 
   return {
     spots: {
@@ -61,6 +62,43 @@ export function createMockRepositories(): Repositories {
         return account.user;
       },
       signOut: () => removeKey('session'),
+      async updateProfile(userId, { displayName, bio }) {
+        const all = await accounts();
+        const account = all.find((a) => a.user.id === userId);
+        if (!account) throw new Error('Account not found');
+        const user: User = { ...account.user, displayName: displayName.trim(), bio: bio.trim() || undefined };
+        await writeJson(
+          'accounts',
+          all.map((a) => (a.user.id === userId ? { ...a, user } : a)),
+        );
+        return user;
+      },
+    },
+    lists: {
+      get: async (userId, list) => asArray<string>(await readJson(`list:${list}:${userId}`, [])),
+      async toggle(userId, list, id) {
+        const key = `list:${list}:${userId}`;
+        const current = asArray<string>(await readJson(key, []));
+        const has = current.includes(id);
+        await writeJson(key, has ? current.filter((x) => x !== id) : [...current, id]);
+        return !has;
+      },
+    },
+    users: {
+      async get(id) {
+        return SEED_USERS.find((u) => u.id === id) ?? (await accounts()).find((a) => a.user.id === id)?.user ?? null;
+      },
+      async stats(id): Promise<UserStats> {
+        const seedSpots = SEED_USER_DISCOVERIES[id];
+        const discoveredSpotIds = seedSpots ?? (await discoveries()).filter((d) => d.userId === id).map((d) => d.spotId);
+        // Followers: the sample base count plus every local account that follows this user.
+        let followers = SEED_FOLLOWERS[id] ?? 0;
+        for (const { user } of await accounts()) {
+          if (asArray<string>(await readJson(`list:following:${user.id}`, [])).includes(id)) followers++;
+        }
+        const following = seedSpots ? 3 + (discoveredSpotIds.length % 5) : asArray<string>(await readJson(`list:following:${id}`, [])).length;
+        return { discoveredSpotIds, followers, following };
+      },
     },
     discoveries: {
       listForUser: async (userId) => (await discoveries()).filter((d) => d.userId === userId),
@@ -74,7 +112,22 @@ export function createMockRepositories(): Repositories {
       },
     },
     feed: {
-      list: async () => SEED_FEED,
+      list: async () => [...(await posts()), ...SEED_FEED],
+      async create({ author, spotId, caption, imageUri }) {
+        const spot = SEED_SPOTS.find((s) => s.id === spotId);
+        const post: FeedPost = {
+          id: `post-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          author,
+          spotId,
+          caption: caption.trim(),
+          createdAt: new Date().toISOString(),
+          likes: 0,
+          gradient: spot?.gradient ?? ['#0FB5AE', '#08797A'],
+          imageUri,
+        };
+        await writeJson('posts', [post, ...(await posts())]);
+        return post;
+      },
     },
     leaderboard: {
       async list() {

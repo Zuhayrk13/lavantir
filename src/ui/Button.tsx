@@ -33,8 +33,8 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
-      onPressIn={() => (scale.value = withSpring(0.96, { damping: 15, stiffness: 300 }))}
-      onPressOut={() => (scale.value = withSpring(1, { damping: 12, stiffness: 250 }))}
+      onPressIn={() => scale.set(withSpring(0.96, { damping: 15, stiffness: 300 }))}
+      onPressOut={() => scale.set(withSpring(1, { damping: 12, stiffness: 250 }))}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress();

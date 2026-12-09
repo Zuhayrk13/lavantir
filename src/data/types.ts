@@ -32,6 +32,7 @@ export interface User {
   displayName: string;
   email: string;
   avatarColor: string;
+  bio?: string;
 }
 
 export interface Discovery {
@@ -49,6 +50,14 @@ export interface FeedPost {
   createdAt: string;
   likes: number;
   gradient: [string, string];
+  /** Local photo for user uploads; seed posts use the gradient instead. */
+  imageUri?: string;
+}
+
+export interface UserStats {
+  discoveredSpotIds: string[];
+  followers: number;
+  following: number;
 }
 
 export interface LeaderboardEntry {

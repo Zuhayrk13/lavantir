@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
+  FadeIn,
+  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -11,31 +13,39 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { Spot } from '@/data/types';
-import { CATEGORY_ICONS, palette } from '@/ui';
+import { CATEGORY_ICONS, palette, Text } from '@/ui';
 
 const SIZE = 40;
+/** Top padding + circle + tail (8 px, overlapping the circle by 2) = the pin tip. */
+const PIN_HEIGHT = SIZE * 0.1 + SIZE + 6;
+const LABEL_SLOT = { width: 170, height: 26 };
+/** Where the pin tip sits inside the marker, for MarkerView's `anchor`. */
+export const PIN_ANCHOR = { x: 0.5, y: PIN_HEIGHT / (PIN_HEIGHT + LABEL_SLOT.height) };
 
 export function SpotPin({
   spot,
   discovered,
   selected,
+  dimmed,
   onPress,
 }: {
   spot: Spot;
   discovered: boolean;
   selected: boolean;
+  /** Not matching the current filter. */
+  dimmed?: boolean;
   onPress(): void;
 }) {
   const scale = useSharedValue(0);
   const glow = useSharedValue(0);
 
   useEffect(() => {
-    scale.value = withSpring(selected ? 1.25 : 1, { damping: 12, stiffness: 180 });
-  }, [selected, scale]);
+    scale.value = withSpring(selected ? 1.3 : dimmed ? 0.7 : 1, { damping: 12, stiffness: 180 });
+  }, [selected, dimmed, scale]);
 
   useEffect(() => {
-    glow.value = discovered ? withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }), -1) : 0;
-  }, [discovered, glow]);
+    glow.value = discovered || selected ? withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }), -1) : 0;
+  }, [discovered, selected, glow]);
 
   const body = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const halo = useAnimatedStyle(() => ({
@@ -43,27 +53,50 @@ export function SpotPin({
     transform: [{ scale: 1 + glow.value * 0.9 }],
   }));
 
-  const color = discovered ? spot.gradient[0] : palette.n400;
+  const color = discovered ? spot.gradient[0] : palette.white;
+  const iconColor = discovered ? palette.white : palette.n600;
 
   return (
     <Pressable
       onPress={onPress}
       hitSlop={10}
+      style={{ opacity: dimmed ? 0.45 : 1, alignItems: 'center' }}
       accessibilityRole="button"
-      accessibilityLabel={`${spot.name}${discovered ? ', discovered' : ''}`}>
+      accessibilityLabel={`${spot.name}${discovered ? ', discovered' : ', not discovered yet'}`}>
       <Animated.View style={[styles.wrap, body]}>
-        {discovered ? <Animated.View style={[styles.halo, { backgroundColor: color }, halo]} /> : null}
-        <View style={[styles.pin, { backgroundColor: color, borderColor: selected ? palette.white : 'rgba(255,255,255,0.85)' }]}>
-          <Ionicons name={discovered ? CATEGORY_ICONS[spot.category] : 'lock-closed'} size={18} color={palette.white} />
+        {discovered || selected ? (
+          <Animated.View style={[styles.halo, { backgroundColor: discovered ? color : palette.lagoon }, halo]} />
+        ) : null}
+        <View
+          style={[
+            styles.pin,
+            { backgroundColor: color, borderColor: selected ? palette.lagoon : discovered ? palette.white : 'rgba(0,0,0,0.08)' },
+          ]}>
+          <Ionicons name={CATEGORY_ICONS[spot.category]} size={18} color={iconColor} />
+          {!discovered ? (
+            <View style={styles.lock}>
+              <Ionicons name="lock-closed" size={8} color={palette.white} />
+            </View>
+          ) : null}
         </View>
-        <View style={[styles.tail, { borderTopColor: color }]} />
+        <View style={[styles.tail, { borderTopColor: discovered ? color : palette.white }]} />
       </Animated.View>
+      {/* Fixed-size slot so the marker never changes size (keeps the map anchor on the pin tip). */}
+      <View style={styles.labelSlot} pointerEvents="none">
+        {selected ? (
+          <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} style={styles.label}>
+            <Text variant="caption" numberOfLines={1} style={{ color: palette.n900, fontSize: 12, lineHeight: 15 }}>
+              {spot.name}
+            </Text>
+          </Animated.View>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', width: SIZE * 2, height: SIZE * 1.6, justifyContent: 'flex-start', paddingTop: SIZE * 0.1 },
+  wrap: { alignItems: 'center', width: SIZE * 2, height: PIN_HEIGHT, justifyContent: 'flex-start', paddingTop: SIZE * 0.1 },
   halo: { position: 'absolute', top: SIZE * 0.1, width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
   pin: {
     width: SIZE,
@@ -73,10 +106,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.28,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
+    elevation: 5,
+  },
+  lock: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: palette.n600,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: palette.white,
   },
   tail: {
     width: 0,
@@ -87,5 +133,18 @@ const styles = StyleSheet.create({
     borderTopWidth: 8,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
+  },
+  labelSlot: { width: LABEL_SLOT.width, height: LABEL_SLOT.height, alignItems: 'center', justifyContent: 'center' },
+  label: {
+    maxWidth: LABEL_SLOT.width,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
 });

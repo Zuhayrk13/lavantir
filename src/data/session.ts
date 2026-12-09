@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { UserListName } from './repositories';
 import type { User } from './types';
 
 type SessionState = {
@@ -12,6 +13,37 @@ export const useSession = create<SessionState>((set) => ({
   user: null,
   status: 'loading',
   setUser: (user) => set({ user, status: user ? 'signed-in' : 'signed-out' }),
+}));
+
+type ListsState = {
+  lists: Record<UserListName, Set<string>>;
+  setList(name: UserListName, ids: string[]): void;
+  setHas(name: UserListName, id: string, has: boolean): void;
+};
+
+const emptyLists = (): Record<UserListName, Set<string>> => ({ saved: new Set(), liked: new Set(), following: new Set() });
+
+export const useListsStore = create<ListsState>((set) => ({
+  lists: emptyLists(),
+  setList: (name, ids) => set((s) => ({ lists: { ...s.lists, [name]: new Set(ids) } })),
+  setHas: (name, id, has) =>
+    set((s) => {
+      const next = new Set(s.lists[name]);
+      if (has) next.add(id);
+      else next.delete(id);
+      return { lists: { ...s.lists, [name]: next } };
+    }),
+}));
+
+type FeedState = {
+  /** Bumped after a new post so every feed list reloads. */
+  version: number;
+  bump(): void;
+};
+
+export const useFeedStore = create<FeedState>((set) => ({
+  version: 0,
+  bump: () => set((s) => ({ version: s.version + 1 })),
 }));
 
 type DiscoveryState = {

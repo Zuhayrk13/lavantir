@@ -34,6 +34,14 @@ const config: ExpoConfig = {
       { locationWhenInUsePermission: 'Laventir uses your location to unlock spots you visit.' },
     ],
     [
+      'expo-image-picker',
+      {
+        photosPermission: 'Laventir uses your photos so you can share the places you discover.',
+        cameraPermission: 'Laventir uses your camera so you can take photos of the places you discover.',
+        microphonePermission: false,
+      },
+    ],
+    [
       'expo-splash-screen',
       { backgroundColor: '#0FB5AE', image: './assets/images/splash-icon.png', imageWidth: 76 },
     ],

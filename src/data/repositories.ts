@@ -1,4 +1,4 @@
-import type { Discovery, FeedPost, LeaderboardEntry, Restaurant, Spot, User } from './types';
+import type { Discovery, FeedPost, LeaderboardEntry, Restaurant, Spot, User, UserStats } from './types';
 
 export interface SpotRepository {
   list(): Promise<Spot[]>;
@@ -23,6 +23,21 @@ export interface AuthRepository {
   signUp(input: { displayName: string; email: string; password: string }): Promise<User>;
   signIn(input: { email: string; password: string }): Promise<User>;
   signOut(): Promise<void>;
+  updateProfile(userId: string, input: { displayName: string; bio: string }): Promise<User>;
+}
+
+/** Per-user sets of ids: saved spots, liked posts, followed users. */
+export type UserListName = 'saved' | 'liked' | 'following';
+
+export interface UserListRepository {
+  get(userId: string, list: UserListName): Promise<string[]>;
+  /** Returns true if the id is now in the list. */
+  toggle(userId: string, list: UserListName, id: string): Promise<boolean>;
+}
+
+export interface UserRepository {
+  get(id: string): Promise<User | null>;
+  stats(id: string): Promise<UserStats>;
 }
 
 export interface DiscoveryRepository {
@@ -31,8 +46,17 @@ export interface DiscoveryRepository {
   discover(userId: string, spotId: string): Promise<Discovery>;
 }
 
+export interface NewPost {
+  author: User;
+  spotId: string;
+  caption: string;
+  imageUri: string;
+}
+
 export interface FeedRepository {
+  /** Newest first. */
   list(): Promise<FeedPost[]>;
+  create(input: NewPost): Promise<FeedPost>;
 }
 
 export interface LeaderboardRepository {
@@ -46,4 +70,6 @@ export interface Repositories {
   discoveries: DiscoveryRepository;
   feed: FeedRepository;
   leaderboard: LeaderboardRepository;
+  lists: UserListRepository;
+  users: UserRepository;
 }

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { createMockRepositories } from './mock/mockRepositories';
 import type { Repositories } from './repositories';
-import { useDiscoveryStore, useSession } from './session';
+import { useDiscoveryStore, useListsStore, useSession } from './session';
 
 const RepositoriesContext = createContext<Repositories | null>(null);
 
@@ -12,6 +12,7 @@ export function DataProvider({ children, repositories }: { children: ReactNode; 
   const user = useSession((s) => s.user);
   const setUser = useSession((s) => s.setUser);
   const setDiscovered = useDiscoveryStore((s) => s.setDiscovered);
+  const setList = useListsStore((s) => s.setList);
 
   useEffect(() => {
     repos.auth.current().then(setUser, () => setUser(null));
@@ -21,6 +22,13 @@ export function DataProvider({ children, repositories }: { children: ReactNode; 
     if (!user) return setDiscovered([]);
     repos.discoveries.listForUser(user.id).then((ds) => setDiscovered(ds.map((d) => d.spotId)));
   }, [repos, user, setDiscovered]);
+
+  useEffect(() => {
+    for (const name of ['saved', 'liked', 'following'] as const) {
+      if (!user) setList(name, []);
+      else repos.lists.get(user.id, name).then((ids) => setList(name, ids));
+    }
+  }, [repos, user, setList]);
 
   return <RepositoriesContext.Provider value={repos}>{children}</RepositoriesContext.Provider>;
 }

@@ -1,4 +1,4 @@
-import destination from '@turf/destination';
+import { destination } from '@turf/destination';
 
 import type { LngLat, Spot } from '@/data/types';
 import { SEED_SPOTS } from '@/data/mock/seed/spots';

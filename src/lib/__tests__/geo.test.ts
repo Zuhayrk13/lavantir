@@ -1,4 +1,4 @@
-import destination from '@turf/destination';
+import { destination } from '@turf/destination';
 
 import type { LngLat } from '@/data/types';
 import {

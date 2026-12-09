@@ -41,10 +41,14 @@ export function ProgressRing({ percent, size = 168, stroke = 14 }: { percent: nu
           animatedProps={animatedProps}
         />
       </Svg>
-      <Text variant="display">{percent}%</Text>
-      <Text variant="caption" color="textMuted">
-        of the island
+      <Text variant="display" style={{ fontSize: size * 0.24, lineHeight: size * 0.29 }}>
+        {percent}%
       </Text>
+      {size >= 140 ? (
+        <Text variant="caption" color="textMuted">
+          of the island
+        </Text>
+      ) : null}
     </View>
   );
 }

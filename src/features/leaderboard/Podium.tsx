@@ -1,7 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import type { LeaderboardEntry } from '@/data/types';
+import { userHref } from '@/lib/routes';
 import { Avatar, palette, Text, useTheme } from '@/ui';
 
 const HEIGHTS = [120, 92, 72];
@@ -18,9 +20,13 @@ export function Podium({ entries, myId }: { entries: LeaderboardEntry[]; myId?: 
         const mine = e.user.id === myId;
         return (
           <Animated.View key={e.user.id} entering={FadeInUp.delay(i * 120).springify()} style={styles.col}>
-            <View style={[styles.ring, { borderColor: MEDALS[i] }]}>
+            <Pressable
+              onPress={() => router.push(userHref(e.user.id))}
+              accessibilityRole="button"
+              accessibilityLabel={`${e.user.displayName}'s profile`}
+              style={[styles.ring, { borderColor: MEDALS[i] }]}>
               <Avatar user={e.user} size={i === 0 ? 64 : 52} />
-            </View>
+            </Pressable>
             <Text variant="heading" numberOfLines={1} style={{ fontSize: 14, color: mine ? theme.colors.primary : theme.colors.text }}>
               {mine ? 'You' : e.user.displayName}
             </Text>

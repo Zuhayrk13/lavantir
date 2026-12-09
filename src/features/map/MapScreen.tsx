@@ -1,49 +1,109 @@
 import Mapbox from '@rnmapbox/maps';
-import * as Haptics from 'expo-haptics';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useMyDiscoveries, useSpots } from '@/data/hooks';
+import { useMyDiscoveries, useSpots, useUserList } from '@/data/hooks';
+import { usePrefs } from '@/data/prefs';
 import type { LngLat, Spot } from '@/data/types';
-import { REVEAL_RADIUS_M } from '@/lib/geo';
-import { singleFlight } from '@/lib/singleFlight';
-import { useTheme } from '@/ui';
+import type { MapFilter } from '@/lib/categories';
+import { distanceMeters, isInMauritius, REVEAL_RADIUS_M } from '@/lib/geo';
+import { haptics } from '@/lib/haptics';
+import { toast } from '@/ui';
 
-import { cameraForSpot, FLY_IN_DURATION_MS, FLY_IN_START, ISLAND_OVERVIEW } from './camera';
+import {
+  CAMERA_BOUNDS,
+  cameraForSpot,
+  FLY_IN_DURATION_MS,
+  FLY_IN_START,
+  ISLAND_OVERVIEW,
+  MIN_ZOOM,
+  ORBIT_STEP_DEG,
+  ORBIT_STEP_MS,
+  previewCameraForSpot,
+} from './camera';
 import { getMapboxToken } from './config';
-import { FogLayer } from './FogLayer';
+import { FogLayer, WorldMask } from './FogLayer';
 import { MapOverlay } from './MapOverlay';
+import { LIGHT_LABEL, LIGHT_ORDER, lightPresetFor, SATELLITE_SEA, STYLE_URLS, WATER_COLOR } from './mapStyles';
 import { MissingTokenNotice } from './MissingTokenNotice';
-import { SpotPin } from './SpotPin';
+import { SpotCarousel, type SpotCarouselHandle } from './SpotCarousel';
+import { PIN_ANCHOR, SpotPin } from './SpotPin';
 import { SpotSheet } from './SpotSheet';
 import { UnlockCelebration } from './UnlockCelebration';
 import { useReveal } from './useReveal';
 import { useUserLocation } from './useUserLocation';
 
-const STYLE_LIGHT = 'mapbox://styles/mapbox/outdoors-v12';
-const STYLE_DARK = 'mapbox://styles/mapbox/dark-v11';
-
 let tokenApplied = false;
+
+function applyTokenOnce(token: string) {
+  if (tokenApplied) return;
+  Mapbox.setAccessToken(token);
+  if (__DEV__) {
+    // Surface native Mapbox errors (bad token, failed tiles, style errors) in the Metro log.
+    Mapbox.Logger.setLogCallback((log) => {
+      if (log.level === 'error') console.warn(`[Mapbox ${log.level}] ${log.tag ?? ''} ${log.message}`);
+      return true;
+    });
+  }
+  tokenApplied = true;
+}
 
 export function MapScreen() {
   const token = getMapboxToken();
   if (!token) return <MissingTokenNotice />;
-  if (!tokenApplied) {
-    Mapbox.setAccessToken(token);
-    tokenApplied = true;
-  }
+  applyTokenOnce(token);
   return <IslandMap />;
 }
 
+/** Space taken by the floating tab bar. */
+const TAB_BAR = 84;
+const CAROUSEL_HEIGHT = 112;
+const TOUR_STOP_MS = 7000;
+
 function IslandMap() {
-  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const camera = useRef<Mapbox.Camera>(null);
+  const carousel = useRef<SpotCarouselHandle>(null);
+  const params = useLocalSearchParams<{ spot?: string }>();
   const { data: spots = [] } = useSpots();
   const { discoveredIds, discover } = useMyDiscoveries();
+  const saved = useUserList('saved');
   const location = useUserLocation();
+  const mapStyle = usePrefs((s) => s.mapStyle);
+  const lightMode = usePrefs((s) => s.lightMode);
+  const orbitEnabled = usePrefs((s) => s.orbit);
+  const setPref = usePrefs((s) => s.set);
   const [selected, setSelected] = useState<Spot | null>(null);
   const [celebrating, setCelebrating] = useState<Spot | null>(null);
+  const [filter, setFilter] = useState<MapFilter>('all');
+  const [touring, setTouring] = useState(false);
   const { revealing, start: startReveal } = useReveal();
+
+  // Re-evaluate the live lighting every few minutes so dusk turns into night while the app is open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5 * 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const lightPreset = lightPresetFor(lightMode, new Date(now));
+
+  const matches = useCallback(
+    (s: Spot) => {
+      if (filter === 'all') return true;
+      if (filter === 'saved') return saved.ids.has(s.id);
+      if (filter === 'undiscovered') return !discoveredIds.has(s.id);
+      return s.category === filter;
+    },
+    [filter, saved.ids, discoveredIds],
+  );
+
+  const carouselSpots = useMemo(() => {
+    const list = spots.filter(matches);
+    const here = location.coordinate;
+    return here ? [...list].sort((a, b) => distanceMeters(here, a.coordinate) - distanceMeters(here, b.coordinate)) : list;
+  }, [spots, matches, location.coordinate]);
 
   const holes = useMemo(
     () =>
@@ -56,20 +116,145 @@ function IslandMap() {
     [spots, discoveredIds, revealing],
   );
 
+  // ---- Camera motion (orbit around a spot, island tour). Any touch on the map stops it.
+  const motion = useRef<{ timers: ReturnType<typeof setTimeout>[]; interval: ReturnType<typeof setInterval> | null }>({
+    timers: [],
+    interval: null,
+  });
+  const stopMotion = useCallback(() => {
+    motion.current.timers.forEach(clearTimeout);
+    motion.current.timers = [];
+    if (motion.current.interval) clearInterval(motion.current.interval);
+    motion.current.interval = null;
+    setTouring(false);
+  }, []);
+  useEffect(() => stopMotion, [stopMotion]);
+  const stopIfMoving = useCallback(() => {
+    if (motion.current.interval || motion.current.timers.length) stopMotion();
+  }, [stopMotion]);
+
+  const startOrbit = useCallback((startHeading: number) => {
+    let heading = startHeading;
+    const step = () => {
+      heading = (heading + ORBIT_STEP_DEG) % 360;
+      camera.current?.setCamera({ heading, animationDuration: ORBIT_STEP_MS, animationMode: 'linearTo' });
+    };
+    step();
+    motion.current.interval = setInterval(step, ORBIT_STEP_MS);
+  }, []);
+
+  const flyToSpot = useCallback(
+    (spot: Spot) => {
+      const cam = cameraForSpot(spot);
+      camera.current?.setCamera({ ...cam, animationMode: 'flyTo' });
+      if (orbitEnabled) motion.current.timers.push(setTimeout(() => startOrbit(cam.heading), cam.animationDuration + 100));
+    },
+    [orbitEnabled, startOrbit],
+  );
+
   const showIsland = useCallback(() => {
+    stopMotion();
     setSelected(null);
-    camera.current?.setCamera({ ...ISLAND_OVERVIEW, animationDuration: 1600, animationMode: 'flyTo' });
-  }, []);
+    camera.current?.setCamera({ ...ISLAND_OVERVIEW, animationDuration: 1800, animationMode: 'flyTo' });
+  }, [stopMotion]);
 
-  const select = useCallback((spot: Spot) => {
-    setSelected(spot);
-    camera.current?.setCamera({ ...cameraForSpot(spot), animationMode: 'flyTo' });
-  }, []);
+  const select = useCallback(
+    (spot: Spot) => {
+      stopMotion();
+      haptics.light();
+      setSelected(spot);
+      carousel.current?.scrollTo(spot.id);
+      flyToSpot(spot);
+    },
+    [stopMotion, flyToSpot],
+  );
 
-  const unlock = useMemo(
-    () =>
-      singleFlight(async (spot: Spot) => {
+  const preview = useCallback(
+    (spot: Spot) => {
+      stopMotion();
+      camera.current?.setCamera({ ...previewCameraForSpot(spot), animationMode: 'flyTo' });
+    },
+    [stopMotion],
+  );
+
+  // Opened from elsewhere with ?spot=<id> (e.g. "Show on map" on a spot page).
+  const handledParam = useRef<string | null>(null);
+  useEffect(() => {
+    const id = params.spot;
+    if (!id || handledParam.current === id || spots.length === 0) return;
+    const spot = spots.find((s) => s.id === id);
+    if (!spot) return;
+    handledParam.current = id;
+    const t = setTimeout(() => select(spot), 400);
+    return () => clearTimeout(t);
+  }, [params.spot, spots, select]);
+
+  const tour = useCallback(() => {
+    if (touring) return stopMotion();
+    const list = carouselSpots.length ? carouselSpots : spots;
+    if (list.length === 0) return;
+    stopMotion();
+    setSelected(null);
+    setTouring(true);
+    toast('Island tour: touch the map to stop', 'play');
+    list.forEach((spot, i) => {
+      motion.current.timers.push(
+        setTimeout(() => {
+          carousel.current?.scrollTo(spot.id);
+          const cam = cameraForSpot(spot);
+          camera.current?.setCamera({ ...cam, zoomLevel: 14.6, animationDuration: 3600, animationMode: 'flyTo' });
+          // Drift around the spot while we are there.
+          motion.current.timers.push(
+            setTimeout(
+              () =>
+                camera.current?.setCamera({
+                  heading: cam.heading + 40,
+                  animationDuration: TOUR_STOP_MS - 3800,
+                  animationMode: 'linearTo',
+                }),
+              3700,
+            ),
+          );
+        }, i * TOUR_STOP_MS),
+      );
+    });
+    motion.current.timers.push(
+      setTimeout(() => {
+        setTouring(false);
+        camera.current?.setCamera({ ...ISLAND_OVERVIEW, animationDuration: 2500, animationMode: 'flyTo' });
+      }, list.length * TOUR_STOP_MS),
+    );
+  }, [touring, carouselSpots, spots, stopMotion]);
+
+  const locate = useCallback(() => {
+    const here = location.coordinate;
+    if (location.permission !== 'granted') {
+      if (location.canAskAgain) location.retry();
+      else Linking.openSettings();
+      return;
+    }
+    if (!here) return toast('Finding your location…', 'navigate');
+    if (!isInMauritius(here)) return toast('You are not in Mauritius right now', 'airplane');
+    stopMotion();
+    camera.current?.setCamera({ centerCoordinate: here, zoomLevel: 14, pitch: 50, animationDuration: 1600, animationMode: 'flyTo' });
+  }, [location, stopMotion]);
+
+  const toggleStyle = useCallback(() => {
+    const next = mapStyle === 'standard' ? 'satellite' : 'standard';
+    setPref('mapStyle', next);
+    toast(next === 'satellite' ? 'Satellite view' : '3D map', next === 'satellite' ? 'earth' : 'map');
+  }, [mapStyle, setPref]);
+
+  const cycleLight = useCallback(() => {
+    const next = LIGHT_ORDER[(LIGHT_ORDER.indexOf(lightMode) + 1) % LIGHT_ORDER.length];
+    setPref('lightMode', next);
+    toast(next === 'auto' ? `Live light (${lightPresetFor('auto')} in Mauritius)` : LIGHT_LABEL[next], 'sunny');
+  }, [lightMode, setPref]);
+
+  const unlockNow = useCallback(
+    async (spot: Spot) => {
         if (discoveredIds.has(spot.id)) return;
+        stopMotion();
         // Start the reveal first so the new hole never flashes at full size before animating.
         startReveal(spot.id);
         try {
@@ -78,7 +263,7 @@ function IslandMap() {
           Alert.alert('Could not save your discovery', 'Please try again.');
           return;
         }
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        haptics.success();
         // Pull back so the colour visibly spreads across the surrounding area.
         camera.current?.setCamera({
           centerCoordinate: spot.coordinate,
@@ -88,49 +273,114 @@ function IslandMap() {
           animationMode: 'easeTo',
         });
         setCelebrating(spot);
-      }),
-    [discover, discoveredIds, startReveal],
+    },
+    [discover, discoveredIds, startReveal, stopMotion],
+  );
+  // One unlock at a time: a double tap while saving is ignored.
+  const unlocking = useRef(false);
+  const unlock = useCallback(
+    async (spot: Spot) => {
+      if (unlocking.current) return;
+      unlocking.current = true;
+      try {
+        await unlockNow(spot);
+      } finally {
+        unlocking.current = false;
+      }
+    },
+    [unlockNow],
   );
   const endCelebration = useCallback(() => setCelebrating(null), []);
 
+  const night = lightPreset === 'night';
+  const fog =
+    mapStyle === 'satellite'
+      ? { color: '#14202a', opacity: 0.38 }
+      : night
+        ? { color: '#02060d', opacity: 0.35 }
+        : { color: '#4a5866', opacity: 0.26 };
+  const tabSpace = Math.max(insets.bottom, 12) + TAB_BAR;
+
   return (
     <View style={styles.fill}>
-      <Mapbox.MapView
-        style={styles.fill}
-        styleURL={theme.dark ? STYLE_DARK : STYLE_LIGHT}
-        scaleBarEnabled={false}
-        logoPosition={{ bottom: 100, left: 16 }}
-        attributionPosition={{ bottom: 100, right: 16 }}
-        onDidFinishLoadingMap={() =>
-          camera.current?.setCamera({ ...ISLAND_OVERVIEW, animationDuration: FLY_IN_DURATION_MS, animationMode: 'flyTo' })
-        }
-        onPress={() => selected && showIsland()}>
-        <Mapbox.Camera ref={camera} defaultSettings={FLY_IN_START} />
-        <Mapbox.RasterDemSource id="terrain-dem" url="mapbox://mapbox.mapbox-terrain-dem-v1" tileSize={514} maxZoomLevel={14}>
-          <Mapbox.Terrain style={{ exaggeration: 1.4 }} />
-        </Mapbox.RasterDemSource>
-        <Mapbox.Atmosphere
-          style={{
-            color: theme.dark ? '#1b2424' : '#dff3f2',
-            highColor: theme.dark ? '#0c1414' : '#9fd9f3',
-            horizonBlend: 0.08,
-            spaceColor: theme.dark ? '#050808' : '#bfe6f7',
-          }}
+      <View style={styles.fill} onTouchStart={stopIfMoving}>
+        <Mapbox.MapView
+          style={styles.fill}
+          styleURL={STYLE_URLS[mapStyle]}
+          scaleBarEnabled={false}
+          logoPosition={{ bottom: tabSpace + 8, left: 16 }}
+          attributionPosition={{ bottom: tabSpace + 8, right: 16 }}
+          onDidFinishLoadingMap={() =>
+            camera.current?.setCamera({ ...ISLAND_OVERVIEW, animationDuration: FLY_IN_DURATION_MS, animationMode: 'flyTo' })
+          }
+          onMapLoadingError={() => console.warn('[Mapbox] map failed to load')}
+          onPress={() => selected && showIsland()}>
+          <Mapbox.StyleImport
+            id="basemap"
+            existing
+            config={
+              mapStyle === 'standard'
+                ? { lightPreset, colorWater: WATER_COLOR, show3dObjects: true, showPointOfInterestLabels: true }
+                : { lightPreset, showPointOfInterestLabels: true }
+            }
+          />
+          <Mapbox.Camera
+            ref={camera}
+            defaultSettings={FLY_IN_START}
+            maxBounds={CAMERA_BOUNDS}
+            minZoomLevel={MIN_ZOOM}
+          />
+          <Mapbox.RasterDemSource id="terrain-dem" url="mapbox://mapbox.mapbox-terrain-dem-v1" tileSize={512} maxZoomLevel={14}>
+            <Mapbox.Terrain style={{ exaggeration: 1.5 }} />
+          </Mapbox.RasterDemSource>
+          <FogLayer holes={holes} color={fog.color} opacity={fog.opacity} />
+          <WorldMask color={mapStyle === 'satellite' ? SATELLITE_SEA : WATER_COLOR} />
+          {location.permission === 'granted' ? <Mapbox.LocationPuck puckBearingEnabled pulsing={{ isEnabled: true }} /> : null}
+          {spots.map((spot) => (
+            <Mapbox.MarkerView key={spot.id} coordinate={spot.coordinate} allowOverlap anchor={PIN_ANCHOR}>
+              <SpotPin
+                spot={spot}
+                discovered={discoveredIds.has(spot.id)}
+                selected={selected?.id === spot.id}
+                dimmed={!matches(spot)}
+                onPress={() => select(spot)}
+              />
+            </Mapbox.MarkerView>
+          ))}
+        </Mapbox.MapView>
+      </View>
+      <MapOverlay
+        spots={spots}
+        discoveredCount={discoveredIds.size}
+        filter={filter}
+        onFilter={(f) => {
+          setFilter(f);
+          if (f === 'saved' && saved.ids.size === 0) toast('Save spots with the bookmark button', 'bookmark-outline');
+        }}
+        onPickSpot={select}
+        onRecenter={showIsland}
+        onLocate={locate}
+        mapStyle={mapStyle}
+        onToggleStyle={toggleStyle}
+        lightMode={lightMode}
+        onCycleLight={cycleLight}
+        touring={touring}
+        onTour={tour}
+        showControls={!selected}
+        controlsBottom={tabSpace + CAROUSEL_HEIGHT + 16}
+      />
+      {!selected ? (
+        <SpotCarousel
+          ref={carousel}
+          spots={carouselSpots}
+          discoveredIds={discoveredIds}
+          savedIds={saved.ids}
+          userLocation={location.coordinate}
+          bottom={tabSpace + 8}
+          onFocus={preview}
+          onOpen={select}
         />
-        <FogLayer holes={holes} />
-        {location.permission === 'granted' ? <Mapbox.LocationPuck puckBearingEnabled pulsing={{ isEnabled: true }} /> : null}
-        {spots.map((spot) => (
-          <Mapbox.MarkerView key={spot.id} coordinate={spot.coordinate} allowOverlap anchor={{ x: 0.5, y: 1 }}>
-            <SpotPin
-              spot={spot}
-              discovered={discoveredIds.has(spot.id)}
-              selected={selected?.id === spot.id}
-              onPress={() => select(spot)}
-            />
-          </Mapbox.MarkerView>
-        ))}
-      </Mapbox.MapView>
-      <MapOverlay spots={spots} discoveredCount={discoveredIds.size} onPickSpot={select} onRecenter={showIsland} />
+      ) : null}
       <SpotSheet
         spot={selected}
         userLocation={location.coordinate}
