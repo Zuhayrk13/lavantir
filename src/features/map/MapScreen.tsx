@@ -9,7 +9,7 @@ import { usePrefs } from '@/data/prefs';
 import type { LngLat, Spot } from '@/data/types';
 import { computeBadges, type Badge } from '@/lib/badges';
 import type { MapFilter } from '@/lib/categories';
-import { distanceMeters, isInMauritius, REVEAL_RADIUS_M } from '@/lib/geo';
+import { distanceMeters, isInMauritius, isWithinUnlockRange, REVEAL_RADIUS_M } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
 import { toast } from '@/ui';
 
@@ -29,6 +29,7 @@ import { FogLayer, WorldMask } from './FogLayer';
 import { MapOverlay } from './MapOverlay';
 import { LIGHT_LABEL, LIGHT_ORDER, lightPresetFor, SATELLITE_SEA, STYLE_URLS, WATER_COLOR } from './mapStyles';
 import { MissingTokenNotice } from './MissingTokenNotice';
+import { NearbyBanner } from './NearbyBanner';
 import { SpotCarousel, type SpotCarouselHandle } from './SpotCarousel';
 import { PIN_ANCHOR, SpotPin } from './SpotPin';
 import { SpotSheet } from './SpotSheet';
@@ -105,6 +106,20 @@ function IslandMap() {
     const here = location.coordinate;
     return here ? [...list].sort((a, b) => distanceMeters(here, a.coordinate) - distanceMeters(here, b.coordinate)) : list;
   }, [spots, matches, location.coordinate]);
+
+  // An undiscovered spot you are standing at right now.
+  const here = location.coordinate;
+  const nearby = useMemo(
+    () => (here ? spots.find((s) => !discoveredIds.has(s.id) && isWithinUnlockRange(here, s.coordinate)) ?? null : null),
+    [here, spots, discoveredIds],
+  );
+  const announced = useRef<string | null>(null);
+  useEffect(() => {
+    if (nearby && announced.current !== nearby.id) {
+      announced.current = nearby.id;
+      haptics.warning();
+    }
+  }, [nearby]);
 
   const holes = useMemo(
     () =>
@@ -373,6 +388,9 @@ function IslandMap() {
         showControls={!selected}
         controlsBottom={tabSpace + CAROUSEL_HEIGHT + 16}
       />
+      {nearby && !celebrating ? (
+        <NearbyBanner spot={nearby} top={insets.top + 110} onUnlock={() => unlock(nearby)} />
+      ) : null}
       {!selected ? (
         <SpotCarousel
           ref={carousel}
