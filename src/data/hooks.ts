@@ -44,6 +44,10 @@ function useAsync<T>(load: (repos: Repositories) => Promise<T>, deps: unknown[])
 
 export const useSpots = () => useAsync((r) => r.spots.list(), []);
 export const useSpot = (id: string) => useAsync((r) => r.spots.get(id), [id]);
+export const useSpotExplorers = (id: string) => {
+  const discovered = useDiscoveryStore((s) => s.discoveredIds.has(id));
+  return useAsync((r) => r.spots.explorers(id), [id, discovered]);
+};
 export const useRestaurants = (spotId: string | undefined) =>
   useAsync((r) => (spotId ? r.restaurants.listForSpot(spotId) : Promise.resolve([])), [spotId]);
 export const useFeed = () => {

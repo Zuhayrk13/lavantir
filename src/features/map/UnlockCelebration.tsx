@@ -1,35 +1,41 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
+import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Spot } from '@/data/types';
-import { Text, useTheme } from '@/ui';
+import type { Badge } from '@/lib/badges';
+import { Confetti, Text, useTheme } from '@/ui';
 
 export function UnlockCelebration({
   spot,
   discovered,
   total,
+  newBadges = [],
   onDone,
 }: {
   spot: Spot;
   discovered: number;
   total: number;
+  /** Badges this discovery just earned. */
+  newBadges?: Badge[];
   onDone(): void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    const t = setTimeout(onDone, 2500);
+    const t = setTimeout(onDone, newBadges.length ? 4200 : 3000);
     return () => clearTimeout(t);
-  }, [spot.id, onDone]);
+  }, [spot.id, onDone, newBadges.length]);
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 72, alignItems: 'center' }]}>
-      <Animated.View entering={ZoomIn.springify().damping(14)} exiting={FadeOut.duration(250)}>
+      <Confetti />
+      <Animated.View entering={ZoomIn.springify().damping(14)} exiting={FadeOut.duration(250)} style={{ gap: 10, alignItems: 'center' }}>
         <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel="Dismiss">
           <BlurView
             intensity={90}
@@ -51,6 +57,18 @@ export function UnlockCelebration({
             </View>
           </BlurView>
         </Pressable>
+        {newBadges.map((b, i) => (
+          <Animated.View key={b.id} entering={FadeIn.delay(700 + i * 300).springify()}>
+            <BlurView intensity={90} tint={theme.dark ? 'dark' : 'light'} style={[styles.badgeCard, { borderColor: b.color }]}>
+              <View style={[styles.medal, { backgroundColor: b.color }]}>
+                <Ionicons name={b.icon as ComponentProps<typeof Ionicons>['name']} size={16} color="#fff" />
+              </View>
+              <Text variant="caption">
+                Badge unlocked: <Text variant="caption" style={{ fontFamily: theme.type.heading.fontFamily }}>{b.title}</Text>
+              </Text>
+            </BlurView>
+          </Animated.View>
+        ))}
       </Animated.View>
     </View>
   );
@@ -69,4 +87,16 @@ const styles = StyleSheet.create({
     maxWidth: 360,
   },
   badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  badgeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 16,
+    borderRadius: 999,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+  },
+  medal: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

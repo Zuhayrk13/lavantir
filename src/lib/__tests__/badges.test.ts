@@ -1,5 +1,6 @@
 import { SEED_SPOTS } from '@/data/mock/seed/spots';
 import { computeBadges, explorerLevel } from '@/lib/badges';
+import { buildWorldMask } from '@/lib/geo';
 
 const ids = (cat?: string) => new Set(SEED_SPOTS.filter((s) => !cat || s.category === cat).map((s) => s.id));
 
@@ -24,7 +25,6 @@ test('everything is earned when all spots are discovered and you post and save',
 });
 
 test('world mask fades in from the island outwards', () => {
-  const { buildWorldMask } = require('@/lib/geo') as typeof import('@/lib/geo');
   const mask = buildWorldMask();
   const opacities = mask.features.map((f) => f.properties.o);
   expect(opacities[0]).toBe(1); // the solid outer cover

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMyDiscoveries, useSpots, useUserList } from '@/data/hooks';
 import { usePrefs } from '@/data/prefs';
 import type { LngLat, Spot } from '@/data/types';
+import { computeBadges, type Badge } from '@/lib/badges';
 import type { MapFilter } from '@/lib/categories';
 import { distanceMeters, isInMauritius, REVEAL_RADIUS_M } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
@@ -76,7 +77,7 @@ function IslandMap() {
   const orbitEnabled = usePrefs((s) => s.orbit);
   const setPref = usePrefs((s) => s.set);
   const [selected, setSelected] = useState<Spot | null>(null);
-  const [celebrating, setCelebrating] = useState<Spot | null>(null);
+  const [celebrating, setCelebrating] = useState<{ spot: Spot; badges: Badge[] } | null>(null);
   const [filter, setFilter] = useState<MapFilter>('all');
   const [touring, setTouring] = useState(false);
   const { revealing, start: startReveal } = useReveal();
@@ -272,9 +273,12 @@ function IslandMap() {
           animationDuration: 1200,
           animationMode: 'easeTo',
         });
-        setCelebrating(spot);
+        // Badges that this discovery just completed.
+        const before = computeBadges({ spots, discoveredIds, posts: 0, saved: 0 });
+        const after = computeBadges({ spots, discoveredIds: new Set(discoveredIds).add(spot.id), posts: 0, saved: 0 });
+        setCelebrating({ spot, badges: after.filter((b, i) => b.earned && !before[i].earned) });
     },
-    [discover, discoveredIds, startReveal, stopMotion],
+    [discover, discoveredIds, startReveal, stopMotion, spots],
   );
   // One unlock at a time: a double tap while saving is ignored.
   const unlocking = useRef(false);
@@ -390,7 +394,8 @@ function IslandMap() {
       />
       {celebrating ? (
         <UnlockCelebration
-          spot={celebrating}
+          spot={celebrating.spot}
+          newBadges={celebrating.badges}
           discovered={discoveredIds.size}
           total={spots.length}
           onDone={endCelebration}

@@ -32,6 +32,13 @@ export function createMockRepositories(): Repositories {
     spots: {
       list: async () => SEED_SPOTS,
       get: async (id) => SEED_SPOTS.find((s) => s.id === id) ?? null,
+      async explorers(id) {
+        const local = await discoveries();
+        return [
+          ...SEED_USERS.filter((u) => SEED_USER_DISCOVERIES[u.id]?.includes(id)),
+          ...(await accounts()).map((a) => a.user).filter((u) => local.some((d) => d.userId === u.id && d.spotId === id)),
+        ];
+      },
     },
     restaurants: {
       listForSpot: async (spotId) => SEED_RESTAURANTS.filter((r) => r.spotId === spotId),

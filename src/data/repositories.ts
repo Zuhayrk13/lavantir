@@ -3,6 +3,8 @@ import type { Discovery, FeedPost, LeaderboardEntry, Restaurant, Spot, User, Use
 export interface SpotRepository {
   list(): Promise<Spot[]>;
   get(id: string): Promise<Spot | null>;
+  /** Everyone who has discovered this spot. */
+  explorers(id: string): Promise<User[]>;
 }
 
 export interface RestaurantRepository {

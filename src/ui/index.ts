@@ -2,6 +2,7 @@ export { Avatar, initials } from './Avatar';
 export { Button } from './Button';
 export { Card } from './Card';
 export { Chip } from './Chip';
+export { Confetti } from './Confetti';
 export { CATEGORY_ICONS, GradientImage } from './GradientImage';
 export { ScreenHeader } from './ScreenHeader';
 export { Segmented } from './Segmented';

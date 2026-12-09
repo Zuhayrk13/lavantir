@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useFeed, useMyDiscoveries, useRestaurants, useSpot, useSpots, useUserList } from '@/data/hooks';
+import { useFeed, useMyDiscoveries, useRestaurants, useSpot, useSpotExplorers, useSpots, useUserList } from '@/data/hooks';
 import { RestaurantRow } from '@/features/map/RestaurantRow';
 import { useUserLocation } from '@/features/map/useUserLocation';
 import { SpotActions } from '@/features/spot/SpotActions';
@@ -75,6 +75,7 @@ export default function SpotScreen() {
     [spot, spots],
   );
   const posts = feed.filter((p) => p.spotId === id);
+  const { data: explorers = [] } = useSpotExplorers(id);
 
   if (!spot) {
     return (
@@ -133,6 +134,25 @@ export default function SpotScreen() {
               </Text>
             </View>
           </Card>
+
+          {explorers.length > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flexDirection: 'row' }}>
+                {explorers.slice(0, 5).map((u, i) => (
+                  <Pressable
+                    key={u.id}
+                    onPress={() => router.push(userHref(u.id))}
+                    style={{ marginLeft: i === 0 ? 0 : -10, borderRadius: 18, borderWidth: 2, borderColor: theme.colors.bg }}>
+                    <Avatar user={u} size={32} />
+                  </Pressable>
+                ))}
+              </View>
+              <Text variant="caption" color="textMuted" style={{ flex: 1 }}>
+                Found by {explorers.length} explorer{explorers.length === 1 ? '' : 's'}
+                {discovered ? ', including you' : ''}
+              </Text>
+            </View>
+          ) : null}
 
           <SpotActions
             spot={spot}

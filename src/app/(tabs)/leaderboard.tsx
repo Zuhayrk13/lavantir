@@ -1,28 +1,68 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useLeaderboard, useSession } from '@/data/hooks';
+import { useLeaderboard, useSession, useUserList } from '@/data/hooks';
+import type { LeaderboardEntry } from '@/data/types';
 import { Podium } from '@/features/leaderboard/Podium';
 import { userHref } from '@/lib/routes';
-import { Avatar, ScreenHeader, Text, useTheme } from '@/ui';
+import { Avatar, Card, ScreenHeader, Segmented, Text, useTheme } from '@/ui';
+
+/** Re-number ranks after filtering (ties share a rank). */
+function rerank(list: LeaderboardEntry[]): LeaderboardEntry[] {
+  const out: LeaderboardEntry[] = [];
+  list.forEach((e, i) => {
+    const prev = out[i - 1];
+    out.push({ ...e, rank: prev && prev.discoveredCount === e.discoveredCount ? prev.rank : i + 1 });
+  });
+  return out;
+}
 
 export default function LeaderboardScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const me = useSession((s) => s.user);
-  const { data: entries = [], loading, refresh } = useLeaderboard();
+  const { data: all = [], loading, refresh } = useLeaderboard();
+  const following = useUserList('following');
+  const [scope, setScope] = useState<'everyone' | 'following'>('everyone');
+  const entries = useMemo(
+    () => (scope === 'everyone' ? all : rerank(all.filter((e) => following.ids.has(e.user.id) || e.user.id === me?.id))),
+    [scope, all, following.ids, me?.id],
+  );
+  const myEntry = all.find((e) => e.user.id === me?.id);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
-      <ScreenHeader title="Top explorers" subtitle="Most spots discovered · tap anyone to follow" />
+      <ScreenHeader
+        title="Top explorers"
+        subtitle={myEntry ? `You are #${myEntry.rank} of ${all.length} explorers` : 'Most spots discovered'}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+          <Segmented
+            options={[
+              { key: 'everyone', label: 'Everyone' },
+              { key: 'following', label: 'Following' },
+            ]}
+            value={scope}
+            onChange={setScope}
+          />
+        </View>
+      </ScreenHeader>
       <FlatList
         data={entries.slice(3)}
         keyExtractor={(e) => e.user.id}
         refreshing={loading}
         onRefresh={refresh}
         ListHeaderComponent={<Podium entries={entries} myId={me?.id} />}
+        ListFooterComponent={
+          scope === 'following' && entries.length <= 1 ? (
+            <Card style={{ margin: 16, gap: 6 }}>
+              <Text variant="heading">Compete with friends</Text>
+              <Text color="textMuted">Tap any explorer to open their profile and follow them. They will show up here.</Text>
+            </Card>
+          ) : undefined
+        }
         contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
         renderItem={({ item }) => {
           const mine = item.user.id === me?.id;
