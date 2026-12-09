@@ -1,11 +1,56 @@
-import { View } from 'react-native';
+import { FlatList, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text } from '@/ui';
+import { useLeaderboard, useSession } from '@/data/hooks';
+import { Podium } from '@/features/leaderboard/Podium';
+import { Avatar, ScreenHeader, Text, useTheme } from '@/ui';
 
-export default function Screen() {
+export default function LeaderboardScreen() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const me = useSession((s) => s.user);
+  const { data: entries = [], loading, refresh } = useLeaderboard();
+
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text variant="title">leaderboard</Text>
+    <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+      <ScreenHeader title="Top explorers" subtitle="Most spots discovered" />
+      <FlatList
+        data={entries.slice(3)}
+        keyExtractor={(e) => e.user.id}
+        refreshing={loading}
+        onRefresh={refresh}
+        ListHeaderComponent={<Podium entries={entries} myId={me?.id} />}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
+        renderItem={({ item }) => {
+          const mine = item.user.id === me?.id;
+          return (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                marginHorizontal: 16,
+                marginTop: 8,
+                padding: 12,
+                borderRadius: theme.radii.md,
+                backgroundColor: mine ? `${theme.colors.primary}1F` : theme.colors.surface,
+                borderWidth: mine ? 1.5 : 0,
+                borderColor: theme.colors.primary,
+              }}>
+              <Text variant="heading" color="textMuted" style={{ width: 28, textAlign: 'center' }}>
+                {item.rank}
+              </Text>
+              <Avatar user={item.user} size={38} />
+              <Text variant="heading" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
+                {mine ? `${item.user.displayName} (you)` : item.user.displayName}
+              </Text>
+              <Text variant="caption" color="textMuted">
+                {item.discoveredCount} spots
+              </Text>
+            </View>
+          );
+        }}
+      />
     </View>
   );
 }
