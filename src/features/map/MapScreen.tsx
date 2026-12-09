@@ -1,4 +1,5 @@
 import Mapbox from '@rnmapbox/maps';
+import * as Haptics from 'expo-haptics';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -14,6 +15,8 @@ import { MapOverlay } from './MapOverlay';
 import { MissingTokenNotice } from './MissingTokenNotice';
 import { SpotPin } from './SpotPin';
 import { SpotSheet } from './SpotSheet';
+import { UnlockCelebration } from './UnlockCelebration';
+import { useReveal } from './useReveal';
 import { useUserLocation } from './useUserLocation';
 
 const STYLE_LIGHT = 'mapbox://styles/mapbox/outdoors-v12';
@@ -38,13 +41,18 @@ function IslandMap() {
   const { discoveredIds, discover } = useMyDiscoveries();
   const location = useUserLocation();
   const [selected, setSelected] = useState<Spot | null>(null);
+  const [celebrating, setCelebrating] = useState<Spot | null>(null);
+  const { revealing, start: startReveal } = useReveal();
 
   const holes = useMemo(
     () =>
       spots
         .filter((s) => discoveredIds.has(s.id))
-        .map((s) => ({ center: s.coordinate as LngLat, radiusM: REVEAL_RADIUS_M })),
-    [spots, discoveredIds],
+        .map((s) => ({
+          center: s.coordinate as LngLat,
+          radiusM: revealing?.spotId === s.id ? revealing.radiusM : REVEAL_RADIUS_M,
+        })),
+    [spots, discoveredIds, revealing],
   );
 
   const showIsland = useCallback(() => {
@@ -56,6 +64,27 @@ function IslandMap() {
     setSelected(spot);
     camera.current?.setCamera({ ...cameraForSpot(spot), animationMode: 'flyTo' });
   }, []);
+
+  const unlock = useCallback(
+    async (spot: Spot) => {
+      if (discoveredIds.has(spot.id)) return;
+      // Start the reveal first so the new hole never flashes at full size before animating.
+      startReveal(spot.id);
+      await discover(spot.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Pull back so the colour visibly spreads across the surrounding area.
+      camera.current?.setCamera({
+        centerCoordinate: spot.coordinate,
+        zoomLevel: 12.6,
+        pitch: 55,
+        animationDuration: 1200,
+        animationMode: 'easeTo',
+      });
+      setCelebrating(spot);
+    },
+    [discover, discoveredIds, startReveal],
+  );
+  const endCelebration = useCallback(() => setCelebrating(null), []);
 
   return (
     <View style={styles.fill}>
@@ -99,9 +128,17 @@ function IslandMap() {
         spot={selected}
         userLocation={location.coordinate}
         onClose={() => selected && showIsland()}
-        onUnlock={(spot) => discover(spot.id)}
+        onUnlock={unlock}
         onRequestLocation={() => (location.permission === 'denied' ? Linking.openSettings() : location.retry())}
       />
+      {celebrating ? (
+        <UnlockCelebration
+          spot={celebrating}
+          discovered={discoveredIds.size}
+          total={spots.length}
+          onDone={endCelebration}
+        />
+      ) : null}
     </View>
   );
 }
