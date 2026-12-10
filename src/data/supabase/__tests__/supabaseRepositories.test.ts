@@ -4,6 +4,7 @@ import { AuthError } from '@/data/repositories';
 import { createSupabaseRepositories } from '@/data/supabase/supabaseRepositories';
 
 jest.mock('@/data/supabase/client', () => ({ getSupabase: () => null }));
+jest.mock('expo-linking', () => ({ createURL: (path: string) => `laventir://${path}` }));
 jest.mock('@/lib/upload', () => ({
   compressPhoto: async (uri: string) => `${uri}.small`,
   readBytes: async () => new ArrayBuffer(4),
@@ -34,7 +35,9 @@ test('sign-up that needs email confirmation reports confirm-email', async () => 
   const attempt = repos.auth.signUp({ displayName: 'Me', email: 'me@x.com', password: 'password123' });
   await expect(attempt).rejects.toBeInstanceOf(AuthError);
   await expect(attempt).rejects.toMatchObject({ code: 'confirm-email' });
-  expect(signUp).toHaveBeenCalledWith(expect.objectContaining({ options: { data: { display_name: 'Me' } } }));
+  expect(signUp).toHaveBeenCalledWith(expect.objectContaining({
+      options: { data: { display_name: 'Me' }, emailRedirectTo: 'laventir://auth-callback' },
+    }));
 });
 
 test('unlocking needs a location and sends it to the database check', async () => {
