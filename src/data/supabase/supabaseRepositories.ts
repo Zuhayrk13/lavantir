@@ -30,7 +30,7 @@ import {
   type StandingRow,
 } from './mappers';
 
-const PROFILE_COLUMNS = 'id, display_name, bio, avatar_path, avatar_color, is_admin';
+const PROFILE_COLUMNS = 'id, display_name, bio, avatar_path, avatar_color';
 const RESTAURANT_COLUMNS = 'id, spot_id, name, cuisine, price_level, note, lng, lat, status, rejection_reason, created_by';
 const FEED_PAGE = 20;
 const SPOT_PAGE = 1000;
@@ -55,9 +55,27 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
     return data.session?.user.id ?? null;
   }
 
-  async function profile(id: string, email = ''): Promise<User | null> {
+  async function profile(id: string): Promise<User | null> {
     const row = must(await db.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle()) as ProfileRow | null;
-    return row ? userFromProfile(base, row, email) : null;
+    return row ? userFromProfile(base, row) : null;
+  }
+
+  /** My own profile, with the parts nobody else can see. */
+  async function myProfile(id: string, email = ''): Promise<User | null> {
+    const [user, admin] = await Promise.all([profile(id), db.rpc('is_admin')]);
+    return user && { ...user, email, isAdmin: must(admin as Result<boolean>) === true };
+  }
+
+  /** Removes every photo this person uploaded. Only their own folder is allowed by the database. */
+  async function deletePhotos(userId: string): Promise<void> {
+    for (const bucket of ['avatars', 'spot-photos', 'post-photos'] as const) {
+      for (;;) {
+        const files = must(await db.storage.from(bucket).list(userId, { limit: 100 })) ?? [];
+        if (!files.length) break;
+        const gone = must(await db.storage.from(bucket).remove(files.map((f) => `${userId}/${f.name}`)));
+        if (!gone?.length) throw new Error('Could not delete your photos. Please try again.');
+      }
+    }
   }
 
   async function uploadPhotos(bucket: Bucket, userId: string, uris: string[]): Promise<string[]> {
@@ -122,7 +140,7 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         const { data } = await db.auth.getSession();
         const session = data.session;
         if (!session) return null;
-        return profile(session.user.id, session.user.email ?? '');
+        return myProfile(session.user.id, session.user.email ?? '');
       },
       async signUp({ displayName, email, password }) {
         const { data, error } = await db.auth.signUp({
@@ -133,51 +151,64 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         if (error) throw authErrorFrom(error);
         // With email confirmation on, there is no session until the emailed link is opened.
         if (!data.session || !data.user) throw new AuthError('confirm-email');
-        const user = await profile(data.user.id, data.user.email ?? '');
+        const user = await myProfile(data.user.id, data.user.email ?? '');
         if (!user) throw new Error('Your account was created but your profile is missing. Please log in.');
         return user;
       },
       async signIn({ email, password }) {
         const { data, error } = await db.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw authErrorFrom(error);
-        const user = await profile(data.user.id, data.user.email ?? '');
+        const user = await myProfile(data.user.id, data.user.email ?? '');
         if (!user) throw new AuthError('invalid-credentials');
         return user;
       },
       async signOut() {
-        await db.auth.signOut();
+        // Logs out every device. Offline that fails and would keep the login on this phone, so remove it here at least.
+        const { error } = await db.auth.signOut();
+        if (error) await db.auth.signOut({ scope: 'local' });
       },
       async updateProfile(userId, { displayName, bio }) {
         must(await db.from('profiles').update({ display_name: displayName.trim(), bio: bio.trim() || null }).eq('id', userId));
-        return (await profile(userId, (await db.auth.getSession()).data.session?.user.email ?? ''))!;
+        return (await myProfile(userId, (await db.auth.getSession()).data.session?.user.email ?? ''))!;
       },
       async updateAvatar(userId, localUri) {
         const [path] = await uploadPhotos('avatars', userId, [localUri]);
         const { data: old } = await db.from('profiles').select('avatar_path').eq('id', userId).maybeSingle();
         must(await db.from('profiles').update({ avatar_path: path }).eq('id', userId));
         if (old?.avatar_path) await db.storage.from('avatars').remove([old.avatar_path]);
-        return (await profile(userId, (await db.auth.getSession()).data.session?.user.email ?? ''))!;
+        return (await myProfile(userId, (await db.auth.getSession()).data.session?.user.email ?? ''))!;
       },
       async completeFromLink(url) {
         const link = parseAuthLink(url);
-        if (link.error) throw new Error(`${link.error}. Ask for a new email and try again.`);
-        if (link.code) {
-          const { error } = await db.auth.exchangeCodeForSession(link.code);
-          if (error) throw authErrorFrom(error);
-        } else if (link.accessToken && link.refreshToken) {
-          const { error } = await db.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
-          if (error) throw authErrorFrom(error);
-        } else {
-          throw new Error('This link is incomplete. Open it again from the email.');
+        // Never show text from the link itself: anyone can write a link.
+        if (link.error) throw new Error('This link has expired or was already used. Ask for a new email and try again.');
+        if (!link.code) throw new Error('This link is incomplete. Open it again from the email.');
+        // The code only works together with a secret saved on this phone, so a link made by someone else,
+        // or opened by another app, cannot log anybody in.
+        const { data, error } = await db.auth.exchangeCodeForSession(link.code);
+        if (error) {
+          if (authErrorFrom(error).code === 'network') throw authErrorFrom(error);
+          throw new Error(
+            'We could not log you in with this link. If you just confirmed your email, log in with your password. To reset your password, ask for the email again on this phone.',
+          );
         }
-        const session = (await db.auth.getSession()).data.session;
-        const user = session ? await profile(session.user.id, session.user.email ?? '') : null;
+        const user = await myProfile(data.user.id, data.user.email ?? '');
         if (!user) throw new Error('Could not log you in from this link. Please log in with your password.');
-        return { user, recovery: link.type === 'recovery' };
+        return { user, recovery: (data as { redirectType?: string | null }).redirectType === 'recovery' };
       },
       async setNewPassword(password) {
         const { error } = await db.auth.updateUser({ password });
         if (error) throw authErrorFrom(error);
+        // Whoever knew the old password is logged out everywhere else.
+        await db.auth.signOut({ scope: 'others' });
+      },
+      async deleteAccount(email, password) {
+        // Asks for the password again, so someone holding an unlocked phone cannot do this.
+        const { data, error } = await db.auth.signInWithPassword({ email, password });
+        if (error) throw authErrorFrom(error);
+        await deletePhotos(data.user.id);
+        must(await db.rpc('delete_my_account'));
+        await db.auth.signOut({ scope: 'local' });
       },
       subscribe(listener) {
         const { data } = db.auth.onAuthStateChange((event, session) => {

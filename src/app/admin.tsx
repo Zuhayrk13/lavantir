@@ -21,7 +21,7 @@ type Tab = 'spots' | 'food' | 'reports' | 'verify';
 function openInMaps([lng, lat]: LngLat, label: string) {
   const url =
     Platform.OS === 'ios'
-      ? `http://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent(label)}`
+      ? `https://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent(label)}`
       : `geo:${lat},${lng}?q=${lat},${lng}(${encodeURIComponent(label)})`;
   Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`));
 }

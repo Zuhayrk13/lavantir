@@ -39,7 +39,7 @@ const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
   'invalid-credentials': 'Wrong email or password.',
   'confirm-email': 'Check your email: we sent you a link to confirm your account.',
   'email-not-confirmed': 'Confirm your email first. Check your inbox for the link we sent.',
-  'weak-password': 'Choose a stronger password (at least 8 characters).',
+  'weak-password': 'Choose a stronger password (at least 8 characters, with a letter and a number).',
   'rate-limited': 'Too many attempts. Please wait a minute and try again.',
   network: 'No internet connection. Check your connection and try again.',
 };
@@ -66,6 +66,8 @@ export interface AuthRepository {
   completeFromLink?(url: string): Promise<{ user: User; recovery: boolean }>;
   /** Set a new password for the signed-in user (after a reset link). Backend only. */
   setNewPassword?(password: string): Promise<void>;
+  /** Delete the account and everything personal in it, after checking the password. Backend only. */
+  deleteAccount?(email: string, password: string): Promise<void>;
   /** Called with null when the login ends on its own (expired, signed out elsewhere). */
   subscribe?(listener: (signedIn: boolean) => void): () => void;
 }

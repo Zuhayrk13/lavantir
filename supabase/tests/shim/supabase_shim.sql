@@ -1,8 +1,14 @@
 -- Minimal stand-in for the parts of a Supabase database our migrations rely on.
 -- Used ONLY for local tests (npm run db:test). A real Supabase project already has all of this.
-create extension if not exists postgis;
-create extension if not exists pgtap;
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists postgis with schema extensions;
+create extension if not exists pgcrypto with schema extensions;
+-- The test tool gets its own schema, so locking down "public" does not lock it out.
+create schema if not exists tap;
+create extension if not exists pgtap with schema tap;
+do $$ begin
+  execute format('alter database %I set search_path = public, extensions, tap', current_database());
+end $$;
 
 do $$ begin
   create role anon nologin noinherit;
@@ -16,7 +22,6 @@ exception when duplicate_object then null; end $$;
 
 create schema if not exists auth;
 create schema if not exists storage;
-create schema if not exists extensions;
 
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
@@ -26,10 +31,10 @@ create table auth.users (
 );
 
 create function auth.uid() returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid
 $$;
 create function auth.role() returns text language sql stable as $$
-  select current_setting('request.jwt.claims', true)::jsonb ->> 'role'
+  select nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'
 $$;
 
 create table storage.buckets (
@@ -51,7 +56,7 @@ create function storage.foldername(name text) returns text[] language sql immuta
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
 $$;
 
-grant usage on schema public, auth, storage, extensions to anon, authenticated, service_role;
+grant usage on schema public, auth, storage, extensions, tap to anon, authenticated, service_role;
 grant execute on function auth.uid(), auth.role() to anon, authenticated, service_role;
 grant select on storage.buckets to anon, authenticated;
 grant all on storage.objects to anon, authenticated, service_role;

@@ -68,6 +68,7 @@ function RootStack() {
           <Stack.Screen name="edit-spot" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="my-spots" />
           <Stack.Screen name="blocked" />
+          <Stack.Screen name="delete-account" />
         </Stack.Protected>
         <Stack.Screen name="auth-callback" options={{ animation: 'fade' }} />
         <Stack.Protected guard={status !== 'signed-in'}>

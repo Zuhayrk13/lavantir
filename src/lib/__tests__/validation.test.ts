@@ -7,9 +7,12 @@ test('email', () => {
   expect(validateEmail('')).toEqual(expect.any(String));
 });
 
-test('password needs at least 8 characters', () => {
+test('password needs at least 8 characters, with a letter and a number', () => {
   expect(validatePassword('1234567')).toEqual(expect.any(String));
-  expect(validatePassword('12345678')).toBeNull();
+  expect(validatePassword('12345678')).toEqual(expect.any(String));
+  expect(validatePassword('abcdefgh')).toEqual(expect.any(String));
+  expect(validatePassword('lagoon 7')).toBeNull();
+  expect(validatePassword('plongée2')).toBeNull();
 });
 
 test('display name needs 2 to 30 characters after trimming', () => {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image } from 'react-native';
@@ -11,10 +12,9 @@ export function resizeWidth(width: number, max = MAX_PHOTO_WIDTH): number | null
   return width > max ? max : null;
 }
 
-/** <your user id>/<random>-<index>.jpg: storage only accepts uploads into your own folder. */
+/** <your user id>/<random>-<index>.jpg: storage only accepts uploads into your own folder. The random part cannot be guessed. */
 export function photoPath(userId: string, index: number): string {
-  const rand = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  return `${userId}/${rand}-${index}.jpg`;
+  return `${userId}/${randomUUID()}-${index}.jpg`;
 }
 
 /** Which side to shrink to the limit (the longer one), or null when the photo is already small enough. */

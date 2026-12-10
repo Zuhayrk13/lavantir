@@ -31,10 +31,10 @@ test('a spot row becomes an app spot', () => {
 
 test('a profile becomes a user', () => {
   expect(
-    userFromProfile(BASE, { id: 'u1', display_name: 'Zuhayr', bio: null, avatar_path: 'u1/me.jpg', avatar_color: '#0FB5AE', is_admin: true }, 'z@x.com'),
+    userFromProfile(BASE, { id: 'u1', display_name: 'Zuhayr', bio: null, avatar_path: 'u1/me.jpg', avatar_color: '#0FB5AE' }),
   ).toEqual({
-    id: 'u1', displayName: 'Zuhayr', email: 'z@x.com', avatarColor: '#0FB5AE', bio: undefined,
-    avatarUrl: `${BASE}/storage/v1/object/public/avatars/u1/me.jpg`, isAdmin: true,
+    id: 'u1', displayName: 'Zuhayr', email: '', avatarColor: '#0FB5AE', bio: undefined,
+    avatarUrl: `${BASE}/storage/v1/object/public/avatars/u1/me.jpg`,
   });
 });
 

@@ -6,7 +6,8 @@ export function validateEmail(s: string): string | null {
 }
 
 export function validatePassword(s: string): string | null {
-  return s.length >= 8 ? null : 'Use at least 8 characters.';
+  if (s.length < 8) return 'Use at least 8 characters.';
+  return /\p{L}/u.test(s) && /\d/.test(s) ? null : 'Use at least one letter and one number.';
 }
 
 export function validateDisplayName(s: string): string | null {

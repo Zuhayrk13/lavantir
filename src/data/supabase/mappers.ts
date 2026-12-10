@@ -29,18 +29,16 @@ export type ProfileRow = {
   bio: string | null;
   avatar_path: string | null;
   avatar_color: string;
-  is_admin?: boolean;
 };
 
-export function userFromProfile(baseUrl: string, row: ProfileRow, email = ''): User {
+export function userFromProfile(baseUrl: string, row: ProfileRow): User {
   return {
     id: row.id,
     displayName: row.display_name,
-    email,
+    email: '',
     avatarColor: row.avatar_color,
     bio: row.bio ?? undefined,
     avatarUrl: publicUrl(baseUrl, 'avatars', row.avatar_path),
-    isAdmin: row.is_admin ?? false,
   };
 }
 
@@ -262,6 +260,10 @@ export function authErrorFrom(error: ErrorLike): AuthError {
 
 const FRIENDLY: [RegExp, string][] = [
   [/too_far/, 'You need to be within 200 m of the spot to unlock it.'],
+  [/too_fast/, 'That was very quick! You just checked in somewhere far away. Try again in a little while.'],
+  [/daily_limit/, 'You have done this a lot today. Please try again tomorrow.'],
+  [/post_not_found/, 'This post is not available any more.'],
+  [/login_again/, 'Please enter your password again.'],
   [/spot_not_found/, 'This spot is not available any more.'],
   [/discover_first/, 'You can only post spots you have discovered.'],
   [/within 5 km/, 'The restaurant must be within 5 km of the spot.'],

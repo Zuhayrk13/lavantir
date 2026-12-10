@@ -184,6 +184,12 @@ export function useAuthActions() {
       await repos.auth.setNewPassword(password);
       setUser(user);
     },
+    deleteAccount: async (password: string) => {
+      const current = useSession.getState().user;
+      if (!current || !repos.auth.deleteAccount) throw new Error('Not available in demo mode.');
+      await repos.auth.deleteAccount(current.email, password);
+      setUser(null);
+    },
     updateAvatar: async (localUri: string) => {
       const current = useSession.getState().user;
       if (!current) return;

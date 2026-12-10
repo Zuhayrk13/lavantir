@@ -113,3 +113,56 @@ test('removing a reported post deletes its photos', async () => {
   expect(rpc).toHaveBeenCalledWith('resolve_report', { p_report_id: 'r1', p_remove_post: true });
   expect(remove).toHaveBeenCalledWith(['u2/bad.jpg']);
 });
+
+/** A client whose login calls are recorded, with my profile available. */
+function authClient(auth: Record<string, unknown>, rpc = jest.fn(async (name: string) => ({ data: name === 'is_admin' ? false : null, error: null }))) {
+  const { client } = fakeClient({ rpc: rpc as unknown as jest.Mock });
+  Object.assign((client as unknown as { auth: object }).auth, auth);
+  (client as unknown as { from: unknown }).from = () => {
+    const q = query(() => ({ data: null, error: null }));
+    q.maybeSingle = async () => ({ data: { id: 'u1', display_name: 'Me', bio: null, avatar_path: null, avatar_color: '#000000' }, error: null });
+    return q;
+  };
+  return { client, rpc };
+}
+
+test('an emailed link only works with its one-time code, never with a login inside the link', async () => {
+  const exchangeCodeForSession = jest.fn(async () => ({ data: { user: { id: 'u1', email: 'me@x.com' }, redirectType: 'recovery' }, error: null }));
+  const setSession = jest.fn();
+  const { auth } = createSupabaseRepositories(config, authClient({ exchangeCodeForSession, setSession }).client);
+  await expect(auth.completeFromLink!('laventir://auth-callback#access_token=evil&refresh_token=evil')).rejects.toThrow(/incomplete/);
+  expect(setSession).not.toHaveBeenCalled();
+  await expect(auth.completeFromLink!('laventir://auth-callback?error_description=Call+this+number')).rejects.toThrow(/expired/);
+  await expect(auth.completeFromLink!('laventir://auth-callback?code=abc')).resolves.toMatchObject({ recovery: true, user: { email: 'me@x.com' } });
+});
+
+test('logging out without internet still removes the login from the phone', async () => {
+  const signOut = jest.fn(async (o?: { scope: string }) => ({ error: o ? null : { message: 'Network request failed' } }));
+  await createSupabaseRepositories(config, authClient({ signOut }).client).auth.signOut();
+  expect(signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+});
+
+test('deleting the account checks the password first, then removes photos, then the account', async () => {
+  const signOut = jest.fn(async () => ({ error: null }));
+  const wrong = authClient({ signInWithPassword: async () => ({ data: {}, error: { message: 'Invalid login credentials' } }), signOut });
+  await expect(createSupabaseRepositories(config, wrong.client).auth.deleteAccount!('me@x.com', 'no')).rejects.toMatchObject({ code: 'invalid-credentials' });
+  expect(wrong.rpc).not.toHaveBeenCalled();
+
+  const right = authClient({ signInWithPassword: async () => ({ data: { user: { id: 'u1' } }, error: null }), signOut });
+  const files: Record<string, string[]> = { avatars: ['a.jpg'], 'spot-photos': [], 'post-photos': ['b.jpg', 'c.jpg'] };
+  (right.client as unknown as { storage: unknown }).storage = {
+    from: (bucket: string) => ({
+      list: async () => ({ data: files[bucket].map((name) => ({ name })), error: null }),
+      remove: async (paths: string[]) => {
+        expect(paths.every((p) => p.startsWith('u1/'))).toBe(true);
+        expect(right.rpc).not.toHaveBeenCalled();
+        files[bucket] = [];
+        return { data: paths, error: null };
+      },
+    }),
+  };
+  await createSupabaseRepositories(config, right.client).auth.deleteAccount!('me@x.com', 'yes');
+  expect(files).toEqual({ avatars: [], 'spot-photos': [], 'post-photos': [] });
+  expect(right.rpc).toHaveBeenCalledWith('delete_my_account');
+  expect(signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+});

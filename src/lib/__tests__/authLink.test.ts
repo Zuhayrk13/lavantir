@@ -1,8 +1,8 @@
 import { parseAuthLink } from '@/lib/authLink';
 
-test('reads tokens from the link fragment', () => {
+test('ignores a login written into the link', () => {
   expect(parseAuthLink('laventir://auth-callback#access_token=a1&refresh_token=r1&type=recovery&expires_in=3600')).toEqual({
-    accessToken: 'a1', refreshToken: 'r1', type: 'recovery', code: undefined, error: undefined,
+    code: undefined, error: undefined,
   });
 });
 
@@ -17,6 +17,6 @@ test('reports expired links in plain words', () => {
 
 test('ignores unrelated links', () => {
   expect(parseAuthLink('laventir://spot/abc')).toEqual({
-    accessToken: undefined, refreshToken: undefined, type: undefined, code: undefined, error: undefined,
+    code: undefined, error: undefined,
   });
 });

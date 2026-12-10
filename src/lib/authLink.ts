@@ -1,8 +1,5 @@
 export type AuthLink = {
-  accessToken?: string;
-  refreshToken?: string;
-  /** signup, recovery (password reset), magiclink… */
-  type?: string;
+  /** One-time code, only usable by the app that asked for the email. */
   code?: string;
   error?: string;
 };
@@ -20,9 +17,6 @@ export function parseAuthLink(url: string): AuthLink {
     }
   }
   return {
-    accessToken: params.get('access_token'),
-    refreshToken: params.get('refresh_token'),
-    type: params.get('type'),
     code: params.get('code'),
     error: params.get('error_description') ?? params.get('error') ?? undefined,
   };

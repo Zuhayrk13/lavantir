@@ -5,6 +5,8 @@ select tests.create_user('alice@example.com', 'Alice') as alice \gset
 select tests.create_user('bob@example.com', 'Bob') as bob \gset
 select tests.create_user('carol@example.com', 'Carol') as carol \gset
 select tests.create_user('dave@example.com', 'Dave') as dave \gset
+-- This test moves people between places in one instant; only admins skip the travel-time check (tested in 06).
+update public.profiles set is_admin = true where id in (:'bob', :'carol');
 insert into public.spots (id, name, category, difficulty, lng, lat, status, source) values
   ('t-one', 'One', 'beach', 'easy', 57.40, -20.30, 'approved', 'seed'),
   ('t-two', 'Two', 'beach', 'easy', 57.45, -20.35, 'approved', 'seed'),

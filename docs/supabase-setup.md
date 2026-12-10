@@ -58,7 +58,7 @@ This creates the tables, security rules, photo storage and all the places. `--re
 it, recent versions of the tool look for a database on your own computer.
 
 **If a command doesn't work,** do it by hand instead. In the dashboard, open **SQL Editor**. Paste
-and run each file from `supabase/migrations/` in order of their number (`…01_core` to `…05_challenges`),
+and run each file from `supabase/migrations/` in order of their number (`…01_core` to `…06_security`),
 then `supabase/seed/places.sql`.
 
 Do not run `supabase config push`. The settings in `supabase/config.jsonc` are for local testing and
@@ -76,6 +76,17 @@ Without this, the "confirm your email" and "reset password" links open a broken 
 Email confirmation is on by default. Keep it on. Supabase's built-in email sender only sends
 a few emails per hour, which is fine for testing. Before launch, connect a real email service
 under **Authentication → Emails → SMTP Settings** ([Resend](https://resend.com) has a free tier).
+
+### Password and login safety
+
+The app already asks for 8 characters with a letter and a number, but only these settings enforce it for
+everyone. The exact names can differ a little in the dashboard:
+
+- **Authentication → Sign In / Providers → Email:** minimum password length **8**, and require
+  **letters and digits**. Turn on leaked password protection if your plan includes it.
+- **Authentication → Rate Limits:** keep the defaults or lower them.
+- Turn on two-step login for your own Supabase, GitHub and Expo accounts. Whoever gets into those
+  gets past every rule in the app.
 
 ## 5. Make yourself admin
 

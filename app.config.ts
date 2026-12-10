@@ -10,7 +10,7 @@ const config: ExpoConfig = {
   slug: 'laventir',
   // Updates only reach builds with the same version. Raise it whenever native code changes
   // (a new native package, permission, icon or plugin), then make new builds.
-  version: '1.0.0',
+  version: '1.1.0',
   runtimeVersion: { policy: 'appVersion' },
   updates: { url: `https://u.expo.dev/${PROJECT_ID}` },
   orientation: 'portrait',
@@ -26,6 +26,10 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
+    // Nothing from the app goes into phone backups, including the login.
+    allowBackup: false,
+    // Drawing over other apps is only needed by the developer tools.
+    blockedPermissions: IS_DEV ? [] : ['android.permission.SYSTEM_ALERT_WINDOW'],
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -40,6 +44,7 @@ const config: ExpoConfig = {
     // Dev server QR codes always open the development app.
     ['expo-dev-client', { addGeneratedScheme: IS_DEV }],
     '@rnmapbox/maps',
+    ['expo-secure-store', { configureAndroidBackup: false, faceIDPermission: false }],
     [
       'expo-location',
       { locationWhenInUsePermission: 'Laventir uses your location to unlock spots you visit.' },

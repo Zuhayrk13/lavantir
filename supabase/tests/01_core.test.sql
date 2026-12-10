@@ -46,7 +46,7 @@ select is((select count(*)::int from public.spots where id = 'test-falls'), 1, '
 select throws_ok(format($$ select public.review_spot(%L, true) $$, :'secret'), '42501', null, 'only admins can review spots');
 
 select tests.as_anon();
-select is((select count(*)::int from public.spots where id = 'test-falls'), 1, 'signed-out visitors see approved spots too');
+select throws_ok($$ select count(id) from public.spots $$, '42501', null, 'signed-out visitors see nothing');
 
 -- Admin review
 select tests.authenticate_as(:'admin');

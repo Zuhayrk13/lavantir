@@ -64,8 +64,8 @@ select is((select count(*)::int from storage.objects where name = (:'alice')::te
   'admins can delete a removed post''s photos');
 
 -- 4. Works without Supabase's automatic table permissions
-select tests.as_anon();
-select lives_ok($$ select count(*) from public.spots $$, 'signed-out visitors can read spots without default grants');
+select tests.authenticate_as(:'carol');
+select lives_ok($$ select count(id) from public.spots $$, 'signed-in people can read spots without default grants');
 
 -- 5. Removing a reported post hands back its photos for deletion
 select tests.as_postgres();

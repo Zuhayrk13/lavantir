@@ -189,7 +189,7 @@ export default function SettingsScreen() {
             icon="log-out-outline"
             title="Log out"
             danger
-            last
+            last={isDemoMode()}
             onPress={() =>
               Alert.alert('Log out?', isDemoMode() ? 'Your discoveries stay saved on this phone.' : 'Your discoveries stay saved in your account.', [
                 { text: 'Cancel', style: 'cancel' },
@@ -197,6 +197,9 @@ export default function SettingsScreen() {
               ])
             }
           />
+          {isDemoMode() ? null : (
+            <Row icon="trash-outline" title="Delete account" danger last onPress={() => router.push('/delete-account')} />
+          )}
         </Section>
 
         {user?.isAdmin ? (
