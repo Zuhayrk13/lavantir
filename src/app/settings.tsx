@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthActions, useSession } from '@/data/hooks';
 import { usePrefs, type LightMode } from '@/data/prefs';
 import { LIGHT_LABEL, LIGHT_ORDER } from '@/features/map/mapStyles';
+import { isDemoMode } from '@/data/supabase/config';
 import { haptics } from '@/lib/haptics';
 import { Avatar, Card, Segmented, Text, useTheme } from '@/ui';
 
@@ -182,13 +183,15 @@ export default function SettingsScreen() {
 
         <Section title="Account">
           <Row icon="create-outline" title="Edit profile" onPress={() => router.push('/edit-profile')} />
+          <Row icon="add-circle-outline" title="Spots you added" onPress={() => router.push('/my-spots')} />
+          <Row icon="ban-outline" title="Blocked people" onPress={() => router.push('/blocked')} />
           <Row
             icon="log-out-outline"
             title="Log out"
             danger
             last
             onPress={() =>
-              Alert.alert('Log out?', 'Your discoveries stay saved on this phone.', [
+              Alert.alert('Log out?', isDemoMode() ? 'Your discoveries stay saved on this phone.' : 'Your discoveries stay saved in your account.', [
                 { text: 'Cancel', style: 'cancel' },
                 { text: 'Log out', style: 'destructive', onPress: () => signOut() },
               ])
@@ -196,10 +199,27 @@ export default function SettingsScreen() {
           />
         </Section>
 
+        {user?.isAdmin ? (
+          <Section title="Admin">
+            <Row
+              icon="shield-checkmark-outline"
+              title="Review queue"
+              subtitle="New spots, restaurants, reported posts and imported places to check"
+              onPress={() => router.push('/admin')}
+              last
+            />
+          </Section>
+        ) : null}
+
         <Section title="About">
           <Row icon="information-circle-outline" title="Laventir" subtitle={`Version ${Constants.expoConfig?.version ?? '1.0.0'} · "adventure" in Kreol`} />
           <Row icon="image-outline" title="Spot photos" subtitle="Aerial imagery © Mapbox © Maxar" />
-          <Row icon="restaurant-outline" title="Restaurants" subtitle="Sample places for now. Real local spots are coming." last />
+          <Row icon="location-outline" title="Places" subtitle="Wikidata and © OpenStreetMap contributors" />
+          {isDemoMode() ? (
+            <Row icon="cloud-offline-outline" title="Demo mode" subtitle="Not connected to the online database. Everything stays on this phone." last />
+          ) : (
+            <Row icon="restaurant-outline" title="Restaurants" subtitle="Suggested by explorers and checked by admins" last />
+          )}
         </Section>
       </ScrollView>
     </View>

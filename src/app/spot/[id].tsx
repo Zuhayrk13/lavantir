@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useFeed, useMyDiscoveries, useRestaurants, useSpot, useSpotExplorers, useSpots, useUserList } from '@/data/hooks';
+import { useFeed, useMyDiscoveries, useRestaurants, useSession, useSpot, useSpotExplorers, useSpots, useUserList } from '@/data/hooks';
 import { RestaurantRow } from '@/features/map/RestaurantRow';
 import { useUserLocation } from '@/features/map/useUserLocation';
 import { SpotActions } from '@/features/spot/SpotActions';
@@ -45,6 +45,7 @@ export default function SpotScreen() {
   const { data: spots = [] } = useSpots();
   const { data: restaurants = [] } = useRestaurants(id);
   const { data: feed = [] } = useFeed({ spotId: id });
+  const isAdmin = useSession((s) => s.user?.isAdmin ?? false);
   const { discoveredIds } = useMyDiscoveries();
   const saved = useUserList('saved');
   const location = useUserLocation();
@@ -226,6 +227,15 @@ export default function SpotScreen() {
               </ScrollView>
             )}
           </View>
+
+          {isAdmin ? (
+            <Button
+              title={spot.verified === false ? 'Edit spot (not checked yet)' : 'Edit spot'}
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/edit-spot', params: { id: spot.id } })}
+              icon={<Ionicons name="create-outline" size={18} color={theme.colors.text} />}
+            />
+          ) : null}
 
           {spot.status === 'pending' || spot.status === 'rejected' ? (
             <Card style={{ gap: 6, borderWidth: 1, borderColor: theme.colors.accent }}>
