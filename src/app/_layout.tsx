@@ -59,6 +59,7 @@ function RootStack() {
           <Stack.Screen name="new-post" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack.Protected>
+        <Stack.Screen name="auth-callback" options={{ animation: 'fade' }} />
         <Stack.Protected guard={status !== 'signed-in'}>
           <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
         </Stack.Protected>

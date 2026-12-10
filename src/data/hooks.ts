@@ -131,6 +131,18 @@ export function useAuthActions() {
     /** Throws AuthError('confirm-email') when the account waits for its emailed link. */
     signUp: async (input: Parameters<Repositories['auth']['signUp']>[0]) => setUser(await repos.auth.signUp(input)),
     resetPassword: (email: string) => repos.auth.resetPassword(email),
+    /** Returns whether the link was a password reset (then ask for a new password before entering). */
+    completeFromLink: async (url: string) => {
+      if (!repos.auth.completeFromLink) throw new Error('Email links only work with the real backend.');
+      const { user, recovery } = await repos.auth.completeFromLink(url);
+      if (!recovery) setUser(user);
+      return { user, recovery };
+    },
+    setNewPassword: async (password: string, user: Parameters<typeof setUser>[0]) => {
+      if (!repos.auth.setNewPassword) throw new Error('Not available in demo mode.');
+      await repos.auth.setNewPassword(password);
+      setUser(user);
+    },
     updateAvatar: async (localUri: string) => {
       const current = useSession.getState().user;
       if (!current) return;

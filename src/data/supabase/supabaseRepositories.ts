@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
 
 import { AuthError, type Repositories, type UserListName } from '@/data/repositories';
 import type { Discovery, LeaderboardEntry, User } from '@/data/types';
+import { parseAuthLink } from '@/lib/authLink';
 import { compressPhoto, photoPath, readBytes } from '@/lib/upload';
 
 import { getSupabase } from './client';
@@ -27,6 +29,8 @@ import {
 const PROFILE_COLUMNS = 'id, display_name, bio, avatar_path, avatar_color, is_admin';
 const RESTAURANT_COLUMNS = 'id, spot_id, name, cuisine, price_level, note, lng, lat, status, rejection_reason, created_by';
 const FEED_PAGE = 20;
+/** Where emailed links send people back to (must be in Supabase's allowed redirect URLs). */
+const authRedirect = () => Linking.createURL('auth-callback');
 
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null };
 
@@ -117,7 +121,7 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         const { data, error } = await db.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { display_name: displayName.trim() } },
+          options: { data: { display_name: displayName.trim() }, emailRedirectTo: authRedirect() },
         });
         if (error) throw authErrorFrom(error);
         // With email confirmation on, there is no session until the emailed link is opened.
@@ -147,6 +151,27 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         if (old?.avatar_path) await db.storage.from('avatars').remove([old.avatar_path]);
         return (await profile(userId, (await db.auth.getSession()).data.session?.user.email ?? ''))!;
       },
+      async completeFromLink(url) {
+        const link = parseAuthLink(url);
+        if (link.error) throw new Error(`${link.error}. Ask for a new email and try again.`);
+        if (link.code) {
+          const { error } = await db.auth.exchangeCodeForSession(link.code);
+          if (error) throw authErrorFrom(error);
+        } else if (link.accessToken && link.refreshToken) {
+          const { error } = await db.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
+          if (error) throw authErrorFrom(error);
+        } else {
+          throw new Error('This link is incomplete. Open it again from the email.');
+        }
+        const session = (await db.auth.getSession()).data.session;
+        const user = session ? await profile(session.user.id, session.user.email ?? '') : null;
+        if (!user) throw new Error('Could not log you in from this link. Please log in with your password.');
+        return { user, recovery: link.type === 'recovery' };
+      },
+      async setNewPassword(password) {
+        const { error } = await db.auth.updateUser({ password });
+        if (error) throw authErrorFrom(error);
+      },
       subscribe(listener) {
         const { data } = db.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) listener(false);
@@ -154,7 +179,7 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         return () => data.subscription.unsubscribe();
       },
       async resetPassword(email) {
-        const { error } = await db.auth.resetPasswordForEmail(email.trim());
+        const { error } = await db.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirect() });
         if (error) throw authErrorFrom(error);
       },
     },

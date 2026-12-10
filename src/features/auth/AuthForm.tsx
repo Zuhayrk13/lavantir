@@ -17,13 +17,29 @@ type Mode = 'sign-in' | 'sign-up';
 export function AuthForm({ mode }: { mode: Mode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { signIn, signUp } = useAuthActions();
+  const { signIn, signUp, resetPassword } = useAuthActions();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Set once sign-up worked but the account waits for its emailed link. */
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const forgot = async () => {
+    const problem = validateEmail(email);
+    setErrors({ email: problem ? 'Enter your email above first.' : null });
+    setFormError(null);
+    if (problem) return;
+    try {
+      await resetPassword(email);
+      setNotice(`If ${email.trim()} has an account, we sent it a link to choose a new password.`);
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+    }
+  };
 
   const submit = async () => {
     const next = {
@@ -39,10 +55,40 @@ export function AuthForm({ mode }: { mode: Mode }) {
       if (mode === 'sign-up') await signUp({ displayName: name, email, password });
       else await signIn({ email, password });
     } catch (e) {
-      setFormError(e instanceof AuthError ? e.message : 'Something went wrong. Please try again.');
+      if (e instanceof AuthError && e.code === 'confirm-email') setSentTo(email.trim());
+      else setFormError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
       setBusy(false);
     }
   };
+
+  if (sentTo) {
+    return (
+      <View style={{ flex: 1, padding: 24, paddingTop: insets.top + 80, gap: 20 }}>
+        <Animated.View entering={FadeInDown.duration(500)} style={{ gap: 14, alignItems: 'center' }}>
+          <View
+            style={{
+              width: 88,
+              height: 88,
+              borderRadius: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: `${theme.colors.primary}1F`,
+            }}>
+            <Ionicons name="mail-unread-outline" size={40} color={theme.colors.primary} />
+          </View>
+          <Text variant="title" style={{ textAlign: 'center' }}>
+            Check your email
+          </Text>
+          <Text color="textMuted" style={{ textAlign: 'center' }}>
+            We sent a link to {sentTo}. Open it on this phone to confirm your account and start exploring.
+          </Text>
+        </Animated.View>
+        <View style={{ flex: 1 }} />
+        <Button title="I confirmed it, log in" onPress={() => router.replace('/sign-in')} />
+        <Button title="Use a different email" variant="ghost" onPress={() => setSentTo(null)} />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -81,6 +127,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
             autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
             error={errors.password}
           />
+          {mode === 'sign-in' ? (
+            <Pressable onPress={forgot} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end' }}>
+              <Text variant="caption" color="primary">
+                Forgot password?
+              </Text>
+            </Pressable>
+          ) : null}
+          {notice ? (
+            <Text variant="caption" color="textMuted">
+              {notice}
+            </Text>
+          ) : null}
           {formError ? (
             <Text variant="caption" color="accent">
               {formError}
