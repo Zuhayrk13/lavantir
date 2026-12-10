@@ -89,8 +89,8 @@ export function PostCard({ post, spot }: { post: FeedPost; spot: Spot | undefine
 
       <GestureDetector gesture={doubleTap}>
         <View collapsable={false}>
-          {post.imageUri ? (
-            <Image source={{ uri: post.imageUri }} style={{ width: '100%', height: MEDIA_HEIGHT }} contentFit="cover" transition={250} />
+          {post.imageUris?.[0] ? (
+            <Image source={{ uri: post.imageUris[0] }} style={{ width: '100%', height: MEDIA_HEIGHT }} contentFit="cover" transition={250} />
           ) : spot ? (
             <SpotImage spot={{ ...spot, id: post.id }} height={MEDIA_HEIGHT} width={600} radius={0} zoom={15} attribution />
           ) : (

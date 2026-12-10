@@ -15,7 +15,7 @@ describe('posts', () => {
   it('puts a new post at the top of the feed and keeps it', async () => {
     const repos = createMockRepositories();
     const me = await signUp(repos);
-    const post = await repos.feed.create({ author: me, spotId: 'le-morne-brabant', caption: '  Made it!  ', imageUri: 'file:///p.jpg' });
+    const post = await repos.feed.create({ author: me, spotId: 'le-morne-brabant', caption: '  Made it!  ', imageUris: ['file:///p.jpg'] });
     expect(post.caption).toBe('Made it!');
     expect(post.likes).toBe(0);
 

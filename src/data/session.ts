@@ -57,3 +57,14 @@ export const useDiscoveryStore = create<DiscoveryState>((set) => ({
   setDiscovered: (ids) => set({ discoveredIds: new Set(ids) }),
   add: (id) => set((s) => ({ discoveredIds: new Set(s.discoveredIds).add(id) })),
 }));
+
+type AdminState = {
+  /** Bumped after a submission or review so queues and spot lists reload. */
+  version: number;
+  bump(): void;
+};
+
+export const useAdminStore = create<AdminState>((set) => ({
+  version: 0,
+  bump: () => set((s) => ({ version: s.version + 1 })),
+}));

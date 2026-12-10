@@ -43,8 +43,8 @@ function PostGrid({ posts, spots, width }: { posts: FeedPost[]; spots: Spot[]; w
         return (
           <Animated.View key={p.id} entering={FadeIn.delay(i * 40)}>
             <Pressable onPress={() => spot && router.push(spotHref(spot.id))}>
-              {p.imageUri ? (
-                <Image source={{ uri: p.imageUri }} style={{ width: size, height: size }} contentFit="cover" />
+              {p.imageUris?.[0] ? (
+                <Image source={{ uri: p.imageUris[0] }} style={{ width: size, height: size }} contentFit="cover" />
               ) : spot ? (
                 <SpotImage spot={{ ...spot, id: p.id }} height={size} width={size} radius={0} zoom={15} />
               ) : null}

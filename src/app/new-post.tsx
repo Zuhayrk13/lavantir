@@ -59,7 +59,7 @@ export default function NewPostScreen() {
     setPosting(true);
     try {
       const imageUri = await persistPhoto(photo);
-      await createPost({ spotId: spot.id, caption, imageUri });
+      await createPost({ spotId: spot.id, caption, imageUris: [imageUri] });
       haptics.success();
       toast('Posted to the feed', 'checkmark-circle');
       router.back();

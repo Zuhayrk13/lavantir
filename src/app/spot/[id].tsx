@@ -207,8 +207,8 @@ export default function SpotScreen() {
                     key={p.id}
                     onPress={() => router.push(userHref(p.author.id))}
                     style={{ width: 220, gap: 8 }}>
-                    {p.imageUri ? (
-                      <Image source={{ uri: p.imageUri }} style={{ width: 220, height: 160, borderRadius: 18 }} contentFit="cover" />
+                    {p.imageUris?.[0] ? (
+                      <Image source={{ uri: p.imageUris[0] }} style={{ width: 220, height: 160, borderRadius: 18 }} contentFit="cover" />
                     ) : (
                       <SpotImage spot={{ ...spot, id: p.id }} height={160} width={220} radius={18} zoom={14.8} />
                     )}

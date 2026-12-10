@@ -3,6 +3,7 @@ export type LngLat = [number, number];
 
 export type Difficulty = 'easy' | 'moderate' | 'hard';
 export type SpotCategory = 'waterfall' | 'beach' | 'viewpoint' | 'hike' | 'nature' | 'heritage';
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 
 export interface Spot {
   id: string;
@@ -13,6 +14,14 @@ export interface Spot {
   coordinate: LngLat;
   difficulty: Difficulty;
   gradient: [string, string];
+  /** Absent means approved (preset spots). */
+  status?: ReviewStatus;
+  rejectionReason?: string;
+  /** False for imported places an admin has not checked yet. */
+  verified?: boolean;
+  createdBy?: string;
+  /** Real photos (user submissions); without them the app shows an aerial image. */
+  photoUrls?: string[];
 }
 
 export interface Restaurant {
@@ -23,8 +32,11 @@ export interface Restaurant {
   priceLevel: 1 | 2 | 3;
   note: string;
   coordinate: LngLat;
-  /** Stage 1 restaurants are fictional placeholders. */
-  isSample: true;
+  /** Fictional placeholders used only in demo mode. */
+  isSample?: boolean;
+  status?: ReviewStatus;
+  rejectionReason?: string;
+  createdBy?: string;
 }
 
 export interface User {
@@ -33,6 +45,8 @@ export interface User {
   email: string;
   avatarColor: string;
   bio?: string;
+  avatarUrl?: string;
+  isAdmin?: boolean;
 }
 
 export interface Discovery {
@@ -50,14 +64,15 @@ export interface FeedPost {
   createdAt: string;
   likes: number;
   gradient: [string, string];
-  /** Local photo for user uploads; seed posts use the gradient instead. */
-  imageUri?: string;
+  /** 1–4 photos (local files in demo mode, URLs with Supabase). Seed posts have none and show the spot. */
+  imageUris?: string[];
 }
 
 export interface UserStats {
   discoveredSpotIds: string[];
   followers: number;
   following: number;
+  posts?: number;
 }
 
 export interface LeaderboardEntry {

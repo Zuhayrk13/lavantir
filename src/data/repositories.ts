@@ -1,4 +1,15 @@
-import type { Discovery, FeedPost, LeaderboardEntry, Restaurant, Spot, User, UserStats } from './types';
+import type {
+  Difficulty,
+  Discovery,
+  FeedPost,
+  LeaderboardEntry,
+  LngLat,
+  Restaurant,
+  Spot,
+  SpotCategory,
+  User,
+  UserStats,
+} from './types';
 
 export interface SpotRepository {
   list(): Promise<Spot[]>;
@@ -11,11 +22,21 @@ export interface RestaurantRepository {
   listForSpot(spotId: string): Promise<Restaurant[]>;
 }
 
-export type AuthErrorCode = 'email-taken' | 'invalid-credentials';
+export type AuthErrorCode = 'email-taken' | 'invalid-credentials' | 'confirm-email' | 'email-not-confirmed' | 'weak-password' | 'rate-limited';
 
+const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
+  'email-taken': 'An account with this email already exists.',
+  'invalid-credentials': 'Wrong email or password.',
+  'confirm-email': 'Check your email: we sent you a link to confirm your account.',
+  'email-not-confirmed': 'Confirm your email first. Check your inbox for the link we sent.',
+  'weak-password': 'Choose a stronger password (at least 8 characters).',
+  'rate-limited': 'Too many attempts. Please wait a minute and try again.',
+};
+
+/** confirm-email is not a failure: sign-up worked and the account waits for the emailed link. */
 export class AuthError extends Error {
   constructor(public readonly code: AuthErrorCode) {
-    super(code === 'email-taken' ? 'An account with this email already exists.' : 'Wrong email or password.');
+    super(AUTH_MESSAGES[code]);
     this.name = 'AuthError';
   }
 }
@@ -26,6 +47,10 @@ export interface AuthRepository {
   signIn(input: { email: string; password: string }): Promise<User>;
   signOut(): Promise<void>;
   updateProfile(userId: string, input: { displayName: string; bio: string }): Promise<User>;
+  /** Upload a new profile photo (a local file) and return the updated user. */
+  updateAvatar(userId: string, localUri: string): Promise<User>;
+  /** Email a password-reset link. */
+  resetPassword(email: string): Promise<void>;
 }
 
 /** Per-user sets of ids: saved spots, liked posts, followed users. */
@@ -44,21 +69,103 @@ export interface UserRepository {
 
 export interface DiscoveryRepository {
   listForUser(userId: string): Promise<Discovery[]>;
-  /** Idempotent: returns the existing discovery if the spot was already discovered. */
-  discover(userId: string, spotId: string): Promise<Discovery>;
+  /**
+   * Idempotent: returns the existing discovery if the spot was already discovered.
+   * `at` is where the user is; the backend checks it is within 200 m of the spot.
+   */
+  discover(userId: string, spotId: string, at?: LngLat): Promise<Discovery>;
 }
 
 export interface NewPost {
   author: User;
   spotId: string;
   caption: string;
-  imageUri: string;
+  /** 1–4 local photo files. */
+  imageUris: string[];
+}
+
+export type FeedScope = 'everyone' | 'following';
+
+export interface FeedQuery {
+  scope?: FeedScope;
+  /** Only posts older than this ISO time (paging). */
+  before?: string;
+  /** Only this person's posts. */
+  authorId?: string;
 }
 
 export interface FeedRepository {
-  /** Newest first. */
-  list(): Promise<FeedPost[]>;
+  /** Newest first. Never includes removed posts or people you blocked (or who blocked you). */
+  list(query?: FeedQuery): Promise<FeedPost[]>;
   create(input: NewPost): Promise<FeedPost>;
+  /** Delete your own post. */
+  remove(postId: string): Promise<void>;
+}
+
+export interface NewSpotInput {
+  name: string;
+  category: SpotCategory;
+  difficulty: Difficulty;
+  description: string;
+  region: string;
+  coordinate: LngLat;
+  /** 1–3 local photo files. */
+  photoUris: string[];
+}
+
+export interface NewRestaurantInput {
+  spotId: string;
+  name: string;
+  cuisine: string;
+  priceLevel: 1 | 2 | 3;
+  note: string;
+  coordinate: LngLat;
+}
+
+export interface SubmissionRepository {
+  /** Sends a new spot for approval. It never counts as discovered for its author. */
+  submitSpot(userId: string, input: NewSpotInput): Promise<Spot>;
+  suggestRestaurant(userId: string, input: NewRestaurantInput): Promise<Restaurant>;
+  /** Spots this person submitted, with their review status. */
+  mine(userId: string): Promise<Spot[]>;
+}
+
+export type ReportReason = 'spam' | 'inappropriate' | 'wrong_place' | 'other';
+
+export interface ModerationRepository {
+  report(postId: string, reason: ReportReason, details?: string): Promise<void>;
+  block(userId: string, otherId: string): Promise<void>;
+  unblock(userId: string, otherId: string): Promise<void>;
+  blocked(userId: string): Promise<string[]>;
+}
+
+export interface AdminReport {
+  id: string;
+  postId: string;
+  reason: ReportReason;
+  details?: string;
+  reportCount: number;
+  reportedAt: string;
+  caption: string;
+  author: { id: string; displayName: string };
+  spotId: string;
+  imageUris: string[];
+}
+
+export type SpotPatch = Partial<Pick<Spot, 'name' | 'region' | 'category' | 'difficulty' | 'description' | 'coordinate'>>;
+
+/** Only works for admins; the backend refuses everyone else. */
+export interface AdminRepository {
+  pendingSpots(): Promise<Spot[]>;
+  pendingRestaurants(): Promise<Restaurant[]>;
+  /** Approved but not yet checked (imported places). */
+  unverifiedSpots(): Promise<Spot[]>;
+  reports(): Promise<AdminReport[]>;
+  /** Rejecting needs a reason, which the submitter sees. Approving also marks the spot verified. */
+  reviewSpot(spotId: string, approve: boolean, reason?: string): Promise<void>;
+  reviewRestaurant(restaurantId: string, approve: boolean, reason?: string): Promise<void>;
+  resolveReport(reportId: string, removePost: boolean): Promise<void>;
+  updateSpot(spotId: string, patch: SpotPatch): Promise<void>;
 }
 
 export interface LeaderboardRepository {
@@ -74,4 +181,7 @@ export interface Repositories {
   leaderboard: LeaderboardRepository;
   lists: UserListRepository;
   users: UserRepository;
+  submissions: SubmissionRepository;
+  moderation: ModerationRepository;
+  admin: AdminRepository;
 }

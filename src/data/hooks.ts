@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useRepositories } from './DataProvider';
-import type { Repositories, UserListName } from './repositories';
-import { useDiscoveryStore, useFeedStore, useListsStore, useSession } from './session';
+import type { FeedQuery, NewRestaurantInput, NewSpotInput, ReportReason, Repositories, UserListName } from './repositories';
+import type { LngLat } from './types';
+import { useAdminStore, useDiscoveryStore, useFeedStore, useListsStore, useSession } from './session';
 
 export { useRepositories } from './DataProvider';
 export { useSession } from './session';
@@ -42,7 +43,10 @@ function useAsync<T>(load: (repos: Repositories) => Promise<T>, deps: unknown[])
   };
 }
 
-export const useSpots = () => useAsync((r) => r.spots.list(), []);
+export const useSpots = () => {
+  const version = useAdminStore((s) => s.version);
+  return useAsync((r) => r.spots.list(), [version]);
+};
 export const useSpot = (id: string) => useAsync((r) => r.spots.get(id), [id]);
 export const useSpotExplorers = (id: string) => {
   const discovered = useDiscoveryStore((s) => s.discoveredIds.has(id));
@@ -50,9 +54,9 @@ export const useSpotExplorers = (id: string) => {
 };
 export const useRestaurants = (spotId: string | undefined) =>
   useAsync((r) => (spotId ? r.restaurants.listForSpot(spotId) : Promise.resolve([])), [spotId]);
-export const useFeed = () => {
+export const useFeed = (query: FeedQuery = {}) => {
   const version = useFeedStore((s) => s.version);
-  return useAsync((r) => r.feed.list(), [version]);
+  return useAsync((r) => r.feed.list(query), [version, query.scope, query.authorId, query.before]);
 };
 
 export function useCreatePost() {
@@ -60,7 +64,7 @@ export function useCreatePost() {
   const user = useSession((s) => s.user);
   const bump = useFeedStore((s) => s.bump);
   return useCallback(
-    async (input: { spotId: string; caption: string; imageUri: string }) => {
+    async (input: { spotId: string; caption: string; imageUris: string[] }) => {
       if (!user) throw new Error('Not signed in');
       const post = await repos.feed.create({ ...input, author: user });
       bump();
@@ -80,9 +84,9 @@ export function useMyDiscoveries() {
   const discoveredIds = useDiscoveryStore((s) => s.discoveredIds);
   const add = useDiscoveryStore((s) => s.add);
   const discover = useCallback(
-    async (spotId: string) => {
+    async (spotId: string, at?: LngLat) => {
       if (!user) return;
-      await repos.discoveries.discover(user.id, spotId);
+      await repos.discoveries.discover(user.id, spotId, at);
       add(spotId);
     },
     [repos, user, add],
@@ -124,7 +128,14 @@ export function useAuthActions() {
   const repos = useRepositories();
   const setUser = useSession((s) => s.setUser);
   return {
+    /** Throws AuthError('confirm-email') when the account waits for its emailed link. */
     signUp: async (input: Parameters<Repositories['auth']['signUp']>[0]) => setUser(await repos.auth.signUp(input)),
+    resetPassword: (email: string) => repos.auth.resetPassword(email),
+    updateAvatar: async (localUri: string) => {
+      const current = useSession.getState().user;
+      if (!current) return;
+      setUser(await repos.auth.updateAvatar(current.id, localUri));
+    },
     signIn: async (input: Parameters<Repositories['auth']['signIn']>[0]) => setUser(await repos.auth.signIn(input)),
     updateProfile: async (input: { displayName: string; bio: string }) => {
       const current = useSession.getState().user;
@@ -135,5 +146,95 @@ export function useAuthActions() {
       await repos.auth.signOut();
       setUser(null);
     },
+  };
+}
+
+/** Submit spots and restaurants for approval. */
+export function useSubmissions() {
+  const repos = useRepositories();
+  const user = useSession((s) => s.user);
+  const bumpAdmin = useAdminStore((s) => s.bump);
+  return {
+    submitSpot: async (input: NewSpotInput) => {
+      if (!user) throw new Error('Not signed in');
+      const spot = await repos.submissions.submitSpot(user.id, input);
+      bumpAdmin();
+      return spot;
+    },
+    suggestRestaurant: async (input: NewRestaurantInput) => {
+      if (!user) throw new Error('Not signed in');
+      const r = await repos.submissions.suggestRestaurant(user.id, input);
+      bumpAdmin();
+      return r;
+    },
+  };
+}
+
+export const useMySubmissions = () => {
+  const user = useSession((s) => s.user);
+  const version = useAdminStore((s) => s.version);
+  return useAsync((r) => (user ? r.submissions.mine(user.id) : Promise.resolve([])), [user?.id, version]);
+};
+
+/** Report posts and block people. Blocking reloads every feed. */
+export function useModeration() {
+  const repos = useRepositories();
+  const user = useSession((s) => s.user);
+  const bumpFeed = useFeedStore((s) => s.bump);
+  const setHas = useListsStore((s) => s.setHas);
+  return {
+    report: (postId: string, reason: ReportReason, details?: string) => repos.moderation.report(postId, reason, details),
+    block: async (otherId: string) => {
+      if (!user) return;
+      await repos.moderation.block(user.id, otherId);
+      setHas('following', otherId, false);
+      bumpFeed();
+    },
+    unblock: async (otherId: string) => {
+      if (!user) return;
+      await repos.moderation.unblock(user.id, otherId);
+      bumpFeed();
+    },
+    removePost: async (postId: string) => {
+      await repos.feed.remove(postId);
+      bumpFeed();
+    },
+  };
+}
+
+export const useBlocked = () => {
+  const user = useSession((s) => s.user);
+  const version = useFeedStore((s) => s.version);
+  return useAsync((r) => (user ? r.moderation.blocked(user.id) : Promise.resolve([])), [user?.id, version]);
+};
+
+/** The admin queues, reloaded after every review. */
+export function useAdminQueues() {
+  const version = useAdminStore((s) => s.version);
+  const spots = useAsync((r) => r.admin.pendingSpots(), [version]);
+  const restaurants = useAsync((r) => r.admin.pendingRestaurants(), [version]);
+  const unverified = useAsync((r) => r.admin.unverifiedSpots(), [version]);
+  const reports = useAsync((r) => r.admin.reports(), [version]);
+  return { spots, restaurants, unverified, reports };
+}
+
+export function useAdminActions() {
+  const repos = useRepositories();
+  const bump = useAdminStore((s) => s.bump);
+  const bumpFeed = useFeedStore((s) => s.bump);
+  const after = async (work: Promise<void>) => {
+    await work;
+    bump();
+  };
+  return {
+    reviewSpot: (id: string, approve: boolean, reason?: string) => after(repos.admin.reviewSpot(id, approve, reason)),
+    reviewRestaurant: (id: string, approve: boolean, reason?: string) =>
+      after(repos.admin.reviewRestaurant(id, approve, reason)),
+    resolveReport: async (id: string, removePost: boolean) => {
+      await after(repos.admin.resolveReport(id, removePost));
+      if (removePost) bumpFeed();
+    },
+    updateSpot: (id: string, patch: Parameters<Repositories['admin']['updateSpot']>[1]) =>
+      after(repos.admin.updateSpot(id, patch)),
   };
 }
