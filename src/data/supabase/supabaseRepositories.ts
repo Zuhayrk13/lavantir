@@ -1,0 +1,357 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { AuthError, type Repositories, type UserListName } from '@/data/repositories';
+import type { Discovery, LeaderboardEntry, User } from '@/data/types';
+import { compressPhoto, photoPath, readBytes } from '@/lib/upload';
+
+import { getSupabase } from './client';
+import type { SupabaseConfig } from './config';
+import {
+  authErrorFrom,
+  friendlyError,
+  postFromFeedRow,
+  reportFromRow,
+  restaurantFromRow,
+  spotFromRow,
+  SPOT_COLUMNS,
+  userFromProfile,
+  userFromSummary,
+  type AdminReportRow,
+  type Bucket,
+  type FeedRow,
+  type ProfileRow,
+  type RestaurantRow,
+  type SpotRow,
+} from './mappers';
+
+const PROFILE_COLUMNS = 'id, display_name, bio, avatar_path, avatar_color, is_admin';
+const RESTAURANT_COLUMNS = 'id, spot_id, name, cuisine, price_level, note, lng, lat, status, rejection_reason, created_by';
+const FEED_PAGE = 20;
+
+type Result<T> = { data: T | null; error: { message: string; code?: string } | null };
+
+/** Unwraps a Supabase result, turning errors into messages people understand. */
+function must<T>({ data, error }: Result<T>): T {
+  if (error) throw friendlyError(error);
+  return data as T;
+}
+
+/** The real backend. Every rule is enforced by the database; this only asks. */
+export function createSupabaseRepositories(config: SupabaseConfig, client: SupabaseClient = getSupabase(config)): Repositories {
+  const db = client;
+  const base = config.url;
+
+  async function myId(): Promise<string | null> {
+    const { data } = await db.auth.getSession();
+    return data.session?.user.id ?? null;
+  }
+
+  async function requireMe(): Promise<string> {
+    const id = await myId();
+    if (!id) throw new Error('Please log in again.');
+    return id;
+  }
+
+  async function profile(id: string, email = ''): Promise<User | null> {
+    const row = must(await db.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle()) as ProfileRow | null;
+    return row ? userFromProfile(base, row, email) : null;
+  }
+
+  async function uploadPhotos(bucket: Bucket, userId: string, uris: string[]): Promise<string[]> {
+    const paths: string[] = [];
+    try {
+      for (const [i, uri] of uris.entries()) {
+        const small = await compressPhoto(uri);
+        const path = photoPath(userId, i);
+        must(await db.storage.from(bucket).upload(path, await readBytes(small), { contentType: 'image/jpeg' }));
+        paths.push(path);
+      }
+      return paths;
+    } catch (e) {
+      // Do not leave half an upload behind.
+      if (paths.length) await db.storage.from(bucket).remove(paths);
+      throw e instanceof Error && e.message !== '' ? e : new Error('Could not upload the photo. Please try again.');
+    }
+  }
+
+  async function spotById(id: string) {
+    const row = must(await db.from('spots').select(SPOT_COLUMNS).eq('id', id).maybeSingle()) as SpotRow | null;
+    return row ? spotFromRow(base, row) : null;
+  }
+
+  return {
+    spots: {
+      async list() {
+        const me = await myId();
+        // Approved spots, plus my own waiting ones (admins can read more, but the map shows only these).
+        const filter = me ? `status.eq.approved,and(created_by.eq.${me},status.eq.pending)` : 'status.eq.approved';
+        const rows = must(await db.from('spots').select(SPOT_COLUMNS).or(filter).order('name').limit(5000)) as SpotRow[];
+        return rows.map((r) => spotFromRow(base, r));
+      },
+      get: spotById,
+      async explorers(id) {
+        const rows = must(await db.rpc('spot_explorers', { p_spot_id: id })) as {
+          user_id: string; display_name: string; avatar_path: string | null; avatar_color: string;
+        }[];
+        return rows.map((r) => userFromSummary(base, r));
+      },
+    },
+
+    restaurants: {
+      async listForSpot(spotId) {
+        const me = await myId();
+        const filter = me ? `status.eq.approved,and(created_by.eq.${me},status.eq.pending)` : 'status.eq.approved';
+        const rows = must(await db.from('restaurants').select(RESTAURANT_COLUMNS).eq('spot_id', spotId).or(filter).order('name')) as RestaurantRow[];
+        return rows.map(restaurantFromRow);
+      },
+    },
+
+    auth: {
+      async current() {
+        const { data } = await db.auth.getSession();
+        const session = data.session;
+        if (!session) return null;
+        return profile(session.user.id, session.user.email ?? '');
+      },
+      async signUp({ displayName, email, password }) {
+        const { data, error } = await db.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { display_name: displayName.trim() } },
+        });
+        if (error) throw authErrorFrom(error);
+        // With email confirmation on, there is no session until the emailed link is opened.
+        if (!data.session || !data.user) throw new AuthError('confirm-email');
+        const user = await profile(data.user.id, data.user.email ?? '');
+        if (!user) throw new Error('Your account was created but your profile is missing. Please log in.');
+        return user;
+      },
+      async signIn({ email, password }) {
+        const { data, error } = await db.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw authErrorFrom(error);
+        const user = await profile(data.user.id, data.user.email ?? '');
+        if (!user) throw new AuthError('invalid-credentials');
+        return user;
+      },
+      async signOut() {
+        await db.auth.signOut();
+      },
+      async updateProfile(userId, { displayName, bio }) {
+        must(await db.from('profiles').update({ display_name: displayName.trim(), bio: bio.trim() || null }).eq('id', userId));
+        return (await profile(userId, (await db.auth.getSession()).data.session?.user.email ?? ''))!;
+      },
+      async updateAvatar(userId, localUri) {
+        const [path] = await uploadPhotos('avatars', userId, [localUri]);
+        const { data: old } = await db.from('profiles').select('avatar_path').eq('id', userId).maybeSingle();
+        must(await db.from('profiles').update({ avatar_path: path }).eq('id', userId));
+        if (old?.avatar_path) await db.storage.from('avatars').remove([old.avatar_path]);
+        return (await profile(userId, (await db.auth.getSession()).data.session?.user.email ?? ''))!;
+      },
+      subscribe(listener) {
+        const { data } = db.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) listener(false);
+        });
+        return () => data.subscription.unsubscribe();
+      },
+      async resetPassword(email) {
+        const { error } = await db.auth.resetPasswordForEmail(email.trim());
+        if (error) throw authErrorFrom(error);
+      },
+    },
+
+    discoveries: {
+      async listForUser(userId) {
+        const rows = must(await db.from('discoveries').select('user_id, spot_id, discovered_at').eq('user_id', userId)) as {
+          user_id: string; spot_id: string; discovered_at: string;
+        }[];
+        return rows.map((r) => ({ userId: r.user_id, spotId: r.spot_id, discoveredAt: r.discovered_at }));
+      },
+      async discover(userId, spotId, at): Promise<Discovery> {
+        if (!at) throw new Error('Turn on location to unlock spots.');
+        const row = must(await db.rpc('discover_spot', { p_spot_id: spotId, p_lng: at[0], p_lat: at[1] })) as {
+          user_id: string; spot_id: string; discovered_at: string;
+        };
+        return { userId: row.user_id ?? userId, spotId: row.spot_id ?? spotId, discoveredAt: row.discovered_at };
+      },
+    },
+
+    feed: {
+      async list({ scope = 'everyone', before, authorId } = {}) {
+        const rows = must(
+          await db.rpc('feed', { p_scope: scope, p_before: before ?? null, p_limit: FEED_PAGE, p_author: authorId ?? null }),
+        ) as FeedRow[];
+        return rows.map((r) => postFromFeedRow(base, r));
+      },
+      async create({ author, spotId, caption, imageUris }) {
+        if (imageUris.length < 1 || imageUris.length > 4) throw new Error('Add between 1 and 4 photos.');
+        const paths = await uploadPhotos('post-photos', author.id, imageUris);
+        const { data, error } = await db.rpc('create_post', { p_spot_id: spotId, p_caption: caption, p_photo_paths: paths });
+        if (error) {
+          await db.storage.from('post-photos').remove(paths);
+          throw friendlyError(error);
+        }
+        const [row] = must(await db.rpc('feed', { p_scope: 'everyone', p_limit: 1, p_author: author.id })) as FeedRow[];
+        if (row?.id === data) return postFromFeedRow(base, row);
+        return {
+          id: data as string, author, spotId, caption: caption.trim(), createdAt: new Date().toISOString(), likes: 0,
+          gradient: ['#0FB5AE', '#08797A'], imageUris,
+        };
+      },
+      async remove(postId) {
+        must(await db.from('posts').delete().eq('id', postId));
+      },
+    },
+
+    leaderboard: {
+      async list() {
+        const rows = must(await db.rpc('leaderboard', { p_limit: 100 })) as {
+          user_id: string; display_name: string; avatar_path: string | null; avatar_color: string; discovered_count: number; rank: number;
+        }[];
+        return rows.map((r): LeaderboardEntry => ({ user: userFromSummary(base, r), discoveredCount: r.discovered_count, rank: r.rank }));
+      },
+    },
+
+    lists: {
+      async get(userId, list) {
+        const q: Record<UserListName, () => PromiseLike<Result<Record<string, string>[]>>> = {
+          saved: () => db.from('saved_spots').select('spot_id').eq('user_id', userId),
+          liked: () => db.from('likes').select('post_id').eq('user_id', userId),
+          following: () => db.from('follows').select('followee_id').eq('follower_id', userId),
+        };
+        const column = { saved: 'spot_id', liked: 'post_id', following: 'followee_id' }[list];
+        return (must(await q[list]()) ?? []).map((r) => r[column]);
+      },
+      async toggle(userId, list, id) {
+        const table = { saved: 'saved_spots', liked: 'likes', following: 'follows' }[list];
+        const row: Record<string, string> =
+          list === 'saved' ? { user_id: userId, spot_id: id }
+          : list === 'liked' ? { user_id: userId, post_id: id }
+          : { follower_id: userId, followee_id: id };
+        let existing = db.from(table).select('*', { count: 'exact', head: true });
+        for (const [k, v] of Object.entries(row)) existing = existing.eq(k, v);
+        const { count, error } = await existing;
+        if (error) throw friendlyError(error);
+        if (count) {
+          let del = db.from(table).delete();
+          for (const [k, v] of Object.entries(row)) del = del.eq(k, v);
+          must(await del);
+          return false;
+        }
+        must(await db.from(table).insert(row));
+        return true;
+      },
+    },
+
+    users: {
+      get: (id) => profile(id),
+      async stats(id) {
+        const [stats] = must(await db.rpc('user_stats', { p_user_id: id })) as { discovered: number; followers: number; following: number; posts: number }[];
+        const spotIds = must(await db.rpc('user_discoveries', { p_user_id: id })) as string[];
+        return {
+          discoveredSpotIds: spotIds,
+          followers: stats?.followers ?? 0,
+          following: stats?.following ?? 0,
+          posts: stats?.posts ?? 0,
+        };
+      },
+    },
+
+    submissions: {
+      async submitSpot(userId, input) {
+        if (input.photoUris.length < 1 || input.photoUris.length > 3) throw new Error('Add between 1 and 3 photos.');
+        const paths = await uploadPhotos('spot-photos', userId, input.photoUris);
+        const { data, error } = await db.rpc('submit_spot', {
+          p_name: input.name,
+          p_category: input.category,
+          p_difficulty: input.difficulty,
+          p_description: input.description,
+          p_lng: input.coordinate[0],
+          p_lat: input.coordinate[1],
+          p_region: input.region,
+          p_photo_paths: paths,
+        });
+        if (error) {
+          await db.storage.from('spot-photos').remove(paths);
+          throw friendlyError(error);
+        }
+        return (await spotById(data as string))!;
+      },
+      async suggestRestaurant(_userId, input) {
+        const id = must(
+          await db.rpc('suggest_restaurant', {
+            p_spot_id: input.spotId,
+            p_name: input.name,
+            p_cuisine: input.cuisine,
+            p_price_level: input.priceLevel,
+            p_note: input.note,
+            p_lng: input.coordinate[0],
+            p_lat: input.coordinate[1],
+          }),
+        ) as string;
+        const row = must(await db.from('restaurants').select(RESTAURANT_COLUMNS).eq('id', id).single()) as RestaurantRow;
+        return restaurantFromRow(row);
+      },
+      async mine(userId) {
+        const rows = must(
+          await db.from('spots').select(SPOT_COLUMNS).eq('created_by', userId).order('created_at', { ascending: false }),
+        ) as SpotRow[];
+        return rows.map((r) => spotFromRow(base, r));
+      },
+    },
+
+    moderation: {
+      async report(postId, reason, details) {
+        must(await db.rpc('report_post', { p_post_id: postId, p_reason: reason, p_details: details ?? null }));
+      },
+      async block(userId, otherId) {
+        must(await db.from('blocks').upsert({ blocker_id: userId, blocked_id: otherId }, { ignoreDuplicates: true }));
+      },
+      async unblock(userId, otherId) {
+        must(await db.from('blocks').delete().eq('blocker_id', userId).eq('blocked_id', otherId));
+      },
+      async blocked(userId) {
+        const rows = must(await db.from('blocks').select('blocked_id').eq('blocker_id', userId)) as { blocked_id: string }[];
+        return rows.map((r) => r.blocked_id);
+      },
+    },
+
+    admin: {
+      async pendingSpots() {
+        const rows = must(await db.from('spots').select(SPOT_COLUMNS).eq('status', 'pending').order('created_at')) as SpotRow[];
+        return rows.map((r) => spotFromRow(base, r));
+      },
+      async pendingRestaurants() {
+        const rows = must(await db.from('restaurants').select(RESTAURANT_COLUMNS).eq('status', 'pending').order('created_at')) as RestaurantRow[];
+        return rows.map(restaurantFromRow);
+      },
+      async unverifiedSpots() {
+        const rows = must(
+          await db.from('spots').select(SPOT_COLUMNS).eq('status', 'approved').eq('verified', false).order('region').order('name').limit(500),
+        ) as SpotRow[];
+        return rows.map((r) => spotFromRow(base, r));
+      },
+      async reports() {
+        const rows = must(await db.rpc('admin_reports')) as AdminReportRow[];
+        return rows.map((r) => reportFromRow(base, r));
+      },
+      async reviewSpot(spotId, approve, reason) {
+        must(await db.rpc('review_spot', { p_spot_id: spotId, p_approve: approve, p_reason: reason ?? null }));
+      },
+      async reviewRestaurant(restaurantId, approve, reason) {
+        must(await db.rpc('review_restaurant', { p_restaurant_id: restaurantId, p_approve: approve, p_reason: reason ?? null }));
+      },
+      async resolveReport(reportId, removePost) {
+        must(await db.rpc('resolve_report', { p_report_id: reportId, p_remove_post: removePost }));
+      },
+      async updateSpot(spotId, patch) {
+        const { coordinate, ...rest } = patch;
+        const update: Record<string, unknown> = { ...rest };
+        if (coordinate) {
+          update.lng = coordinate[0];
+          update.lat = coordinate[1];
+        }
+        must(await db.from('spots').update(update).eq('id', spotId));
+      },
+    },
+  };
+}

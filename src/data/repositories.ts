@@ -51,6 +51,8 @@ export interface AuthRepository {
   updateAvatar(userId: string, localUri: string): Promise<User>;
   /** Email a password-reset link. */
   resetPassword(email: string): Promise<void>;
+  /** Called with null when the login ends on its own (expired, signed out elsewhere). */
+  subscribe?(listener: (signedIn: boolean) => void): () => void;
 }
 
 /** Per-user sets of ids: saved spots, liked posts, followed users. */

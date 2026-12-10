@@ -2,13 +2,23 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { createMockRepositories } from './mock/mockRepositories';
 import type { Repositories } from './repositories';
+import { getSupabaseConfig } from './supabase/config';
 import { useDiscoveryStore, useListsStore, useSession } from './session';
 
 const RepositoriesContext = createContext<Repositories | null>(null);
 
-/** Swap createMockRepositories for the real backend implementation here. */
+/** The real backend when Supabase is configured in .env, otherwise demo data on this device. */
+export function defaultRepositories(): Repositories {
+  const config = getSupabaseConfig();
+  if (!config) return createMockRepositories();
+  // Loaded only when configured, so demo mode and tests never pull in the Supabase client.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { createSupabaseRepositories } = require('./supabase/supabaseRepositories') as typeof import('./supabase/supabaseRepositories');
+  return createSupabaseRepositories(config);
+}
+
 export function DataProvider({ children, repositories }: { children: ReactNode; repositories?: Repositories }) {
-  const [repos] = useState(() => repositories ?? createMockRepositories());
+  const [repos] = useState(() => repositories ?? defaultRepositories());
   const user = useSession((s) => s.user);
   const setUser = useSession((s) => s.setUser);
   const setDiscovered = useDiscoveryStore((s) => s.setDiscovered);
@@ -16,6 +26,9 @@ export function DataProvider({ children, repositories }: { children: ReactNode; 
 
   useEffect(() => {
     repos.auth.current().then(setUser, () => setUser(null));
+    return repos.auth.subscribe?.((signedIn) => {
+      if (!signedIn) setUser(null);
+    });
   }, [repos, setUser]);
 
   useEffect(() => {

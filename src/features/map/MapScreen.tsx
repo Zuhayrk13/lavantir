@@ -273,10 +273,13 @@ function IslandMap() {
         stopMotion();
         // Start the reveal first so the new hole never flashes at full size before animating.
         startReveal(spot.id);
+        // The database checks this position is within 200 m. Development builds can simulate being there.
+        const here = location.coordinate;
+        const at = here && isWithinUnlockRange(here, spot.coordinate) ? here : __DEV__ ? spot.coordinate : here ?? undefined;
         try {
-          await discover(spot.id);
-        } catch {
-          Alert.alert('Could not save your discovery', 'Please try again.');
+          await discover(spot.id, at);
+        } catch (e) {
+          Alert.alert('Could not unlock this spot', e instanceof Error ? e.message : 'Please try again.');
           return;
         }
         haptics.success();
@@ -293,7 +296,7 @@ function IslandMap() {
         const after = computeBadges({ spots, discoveredIds: new Set(discoveredIds).add(spot.id), posts: 0, saved: 0 });
         setCelebrating({ spot, badges: after.filter((b, i) => b.earned && !before[i].earned) });
     },
-    [discover, discoveredIds, startReveal, stopMotion, spots],
+    [discover, discoveredIds, startReveal, stopMotion, spots, location.coordinate],
   );
   // One unlock at a time: a double tap while saving is ignored.
   const unlocking = useRef(false);
