@@ -1,6 +1,6 @@
 import { SEED_SPOTS } from '@/data/mock/seed/spots';
 import { buildFogPolygon, buildRevealed } from '@/lib/geo';
-import { DISTRICTS, districtBounds, districtProgress, regionFor } from '@/lib/regions';
+import { clearedPercent, DISTRICTS, districtBounds, districtProgress, regionFor } from '@/lib/regions';
 
 test('places are in the right district, using the real borders', () => {
   expect(DISTRICTS).toHaveLength(9);
@@ -25,4 +25,16 @@ test('district bounds surround the district', () => {
   const { sw, ne } = districtBounds('Savanne');
   const [lng, lat] = SEED_SPOTS.find((s) => s.id === 'gris-gris')!.coordinate;
   expect(lng > sw[0] && lng < ne[0] && lat > sw[1] && lat < ne[1]).toBe(true);
+});
+
+test('the cleared share counts land only, once, and reaches 100 for a finished island', () => {
+  expect(clearedPercent(null)).toBe(0);
+  // A 1.5 km circle inland is about 7.07 km² of the roughly 1,865 km² island.
+  const inland = { center: [57.55, -20.3] as [number, number], radiusM: 1500 };
+  const one = clearedPercent(buildRevealed([inland]));
+  expect(one).toBeGreaterThan(0.35);
+  expect(one).toBeLessThan(0.41);
+  expect(clearedPercent(buildRevealed([inland, inland]))).toBeCloseTo(one, 3);
+  expect(clearedPercent(buildRevealed([{ center: [57.3, -20.0], radiusM: 1500 }]))).toBe(0);
+  expect(clearedPercent(buildRevealed([], DISTRICTS.flatMap((d) => d.rings)))).toBe(100);
 });

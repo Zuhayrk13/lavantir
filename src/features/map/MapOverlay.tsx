@@ -130,6 +130,8 @@ export function MapOverlay({
   onTour,
   controlsBottom,
   showControls,
+  placesHidden,
+  onHidePlaces,
 }: {
   spots: Spot[];
   discoveredCount: number;
@@ -154,6 +156,9 @@ export function MapOverlay({
   onTour(): void;
   controlsBottom: number;
   showControls: boolean;
+  /** Only the cleared areas are shown: no search, filters or place buttons. */
+  placesHidden: boolean;
+  onHidePlaces(): void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -176,91 +181,96 @@ export function MapOverlay({
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 8 }]}>
-      <View style={[styles.row, { paddingHorizontal: 16 }]}>
-        <BlurView intensity={80} tint={tint} style={[styles.pill, styles.search, { borderColor: theme.colors.border }]}>
-          <Ionicons name="search" size={18} color={theme.colors.textMuted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search beaches, hikes, regions…"
-            placeholderTextColor={theme.colors.textMuted}
-            style={[theme.type.body, { flex: 1, color: theme.colors.text, paddingVertical: 0 }]}
-            returnKeyType="search"
-          />
-          {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-            </Pressable>
-          ) : null}
-        </BlurView>
-        <Pressable
-          onPress={() => router.push('/places')}
-          accessibilityRole="button"
-          accessibilityLabel={`${discoveredCount} of ${spots.length} places discovered. See all places by district`}>
-          <BlurView intensity={80} tint={tint} style={[styles.pill, { borderColor: theme.colors.border }]}>
-            <Ionicons name="list" size={16} color={theme.colors.primary} />
-            <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
-              {discoveredCount}/{spots.length}
-            </Text>
-          </BlurView>
-        </Pressable>
-      </View>
-
-      {matches.length > 0 ? (
-        <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={{ paddingHorizontal: 16 }}>
-          <BlurView intensity={95} tint={tint} style={[styles.results, { borderColor: theme.colors.border }]}>
-            {matches.map((s) => (
-              <Pressable
-                key={s.id}
-                onPress={() => {
-                  setQuery('');
-                  Keyboard.dismiss();
-                  onPickSpot(s);
-                }}
-                style={({ pressed }) => [styles.result, pressed && { opacity: 0.6 }]}>
-                <SpotImage spot={s} height={40} width={40} radius={10} style={{ width: 40 }} zoom={15.6} />
-                <View style={{ flex: 1 }}>
-                  <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
-                    {s.name}
-                  </Text>
-                  <Text variant="caption" color="textMuted">
-                    {s.region} · {CATEGORY_LABEL[s.category]}
-                  </Text>
-                </View>
-                <Ionicons name="arrow-forward" size={16} color={theme.colors.textMuted} />
-              </Pressable>
-            ))}
-          </BlurView>
-        </Animated.View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: 10 }}
-          style={{ flexGrow: 0 }}>
-          {area ? <FilterChip icon={area.icon} label={area.name} active clear onPress={onClearArea} /> : null}
-          <FilterChip icon="happy-outline" label="Free entry" active={freeOnly} clear={freeOnly} onPress={() => onFreeOnly(!freeOnly)} />
-          {FILTERS.map((f) => {
-            const active = f.key === filter;
-            return (
-              <FilterChip
-                key={f.key}
-                icon={f.icon}
-                label={f.label}
-                active={active}
-                onPress={() => onFilter(active && f.key !== 'all' ? 'all' : f.key)}
+      {placesHidden ? null : (
+        <>
+          <View style={[styles.row, { paddingHorizontal: 16 }]}>
+            <BlurView intensity={80} tint={tint} style={[styles.pill, styles.search, { borderColor: theme.colors.border }]}>
+              <Ionicons name="search" size={18} color={theme.colors.textMuted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search beaches, hikes, regions…"
+                placeholderTextColor={theme.colors.textMuted}
+                style={[theme.type.body, { flex: 1, color: theme.colors.text, paddingVertical: 0 }]}
+                returnKeyType="search"
               />
-            );
-          })}
-        </ScrollView>
+              {query ? (
+                <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
+                  <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+                </Pressable>
+              ) : null}
+            </BlurView>
+            <Pressable
+              onPress={() => router.push('/places')}
+              accessibilityRole="button"
+              accessibilityLabel={`${discoveredCount} of ${spots.length} places discovered. See all places by district`}>
+              <BlurView intensity={80} tint={tint} style={[styles.pill, { borderColor: theme.colors.border }]}>
+                <Ionicons name="list" size={16} color={theme.colors.primary} />
+                <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
+                  {discoveredCount}/{spots.length}
+                </Text>
+              </BlurView>
+            </Pressable>
+          </View>
+
+          {matches.length > 0 ? (
+            <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={{ paddingHorizontal: 16 }}>
+              <BlurView intensity={95} tint={tint} style={[styles.results, { borderColor: theme.colors.border }]}>
+                {matches.map((s) => (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => {
+                      setQuery('');
+                      Keyboard.dismiss();
+                      onPickSpot(s);
+                    }}
+                    style={({ pressed }) => [styles.result, pressed && { opacity: 0.6 }]}>
+                    <SpotImage spot={s} height={40} width={40} radius={10} style={{ width: 40 }} zoom={15.6} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
+                        {s.name}
+                      </Text>
+                      <Text variant="caption" color="textMuted">
+                        {s.region} · {CATEGORY_LABEL[s.category]}
+                      </Text>
+                    </View>
+                    <Ionicons name="arrow-forward" size={16} color={theme.colors.textMuted} />
+                  </Pressable>
+                ))}
+              </BlurView>
+            </Animated.View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: 10 }}
+              style={{ flexGrow: 0 }}>
+              {area ? <FilterChip icon={area.icon} label={area.name} active clear onPress={onClearArea} /> : null}
+              <FilterChip icon="eye-off-outline" label="Hide places" active={false} onPress={onHidePlaces} />
+              <FilterChip icon="happy-outline" label="Free entry" active={freeOnly} clear={freeOnly} onPress={() => onFreeOnly(!freeOnly)} />
+              {FILTERS.map((f) => {
+                const active = f.key === filter;
+                return (
+                  <FilterChip
+                    key={f.key}
+                    icon={f.icon}
+                    label={f.label}
+                    active={active}
+                    onPress={() => onFilter(active && f.key !== 'all' ? 'all' : f.key)}
+                  />
+                );
+              })}
+            </ScrollView>
+          )}
+          {resultCount === 0 && spots.length > 0 && !query ? (
+            <View style={{ paddingHorizontal: 16, paddingTop: 10, alignItems: 'flex-start' }}>
+              <BlurView intensity={90} tint={tint} style={[styles.chip, { borderColor: theme.colors.border }]}>
+                <Text variant="caption">No places match these filters</Text>
+              </BlurView>
+            </View>
+          ) : null}
+        </>
       )}
-      {resultCount === 0 && spots.length > 0 && !query ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 10, alignItems: 'flex-start' }}>
-          <BlurView intensity={90} tint={tint} style={[styles.chip, { borderColor: theme.colors.border }]}>
-            <Text variant="caption">No places match these filters</Text>
-          </BlurView>
-        </View>
-      ) : null}
 
       <View style={{ flex: 1 }} pointerEvents="none" />
       {showControls ? (
@@ -274,10 +284,14 @@ export function MapOverlay({
             onPress={onToggleStyle}
           />
           <ControlButton icon={LIGHT_ICON[lightMode]} label="Change map lighting" onPress={onCycleLight} />
-          <ControlButton icon={touring ? 'stop' : 'play'} label={touring ? 'Stop island tour' : 'Start island tour'} onPress={onTour} active={touring} />
+          {placesHidden ? null : (
+            <ControlButton icon={touring ? 'stop' : 'play'} label={touring ? 'Stop island tour' : 'Start island tour'} onPress={onTour} active={touring} />
+          )}
           <ControlButton icon="navigate" label="Go to my location" onPress={onLocate} />
           <ControlButton icon="scan-outline" label="Show the whole island" onPress={onRecenter} />
-          <ControlButton icon="add" label="Add a new spot" onPress={() => router.push('/submit-spot')} active />
+          {placesHidden ? null : (
+            <ControlButton icon="add" label="Add a new spot" onPress={() => router.push('/submit-spot')} active />
+          )}
         </Animated.View>
       ) : null}
     </View>

@@ -3,7 +3,7 @@ import type { Position } from 'geojson';
 import shapes from '@/data/districts.json';
 import type { LngLat, Spot } from '@/data/types';
 
-import { boundsOf } from './geo';
+import { boundsOf, type Area } from './geo';
 
 /** The nine districts with their borders (© OpenStreetMap contributors). Made by `npm run import:places`. */
 export const DISTRICTS = shapes as { name: string; rings: Position[][] }[];
@@ -52,4 +52,61 @@ export function districtProgress(spots: Spot[], discoveredIds: Set<string>): Dis
 /** A box around a district that stays inside the map limits. */
 export function districtBounds(name: string): { sw: LngLat; ne: LngLat } {
   return boundsOf(DISTRICTS.find((d) => d.name === name)?.rings.flat() ?? []);
+}
+
+/** Distance between the lines used to measure areas (about 110 m). */
+const ROW_DEG = 0.001;
+
+/** For each horizontal line, the longitudes where it crosses the rings, from west to east. */
+function crossings(rings: Position[][]): Map<number, number[]> {
+  const rows = new Map<number, number[]>();
+  for (const ring of rings) {
+    for (let i = 1; i < ring.length; i++) {
+      const [x1, y1] = ring[i - 1];
+      const [x2, y2] = ring[i];
+      const top = Math.max(y1, y2) / ROW_DEG;
+      for (let row = Math.ceil(Math.min(y1, y2) / ROW_DEG); row < top; row++) {
+        const x = x1 + ((x2 - x1) * (row * ROW_DEG - y1)) / (y2 - y1);
+        const line = rows.get(row);
+        if (line) line.push(x);
+        else rows.set(row, [x]);
+      }
+    }
+  }
+  rows.forEach((line) => line.sort((a, b) => a - b));
+  return rows;
+}
+
+let land: { rows: Map<number, number[]>[]; size: number } | null = null;
+
+/** How much of the land is uncovered, from 0 to 100. Colour that falls in the sea does not count. */
+export function clearedPercent(revealed: Area | null): number {
+  if (!revealed) return 0;
+  if (!land) {
+    const rows = DISTRICTS.flatMap((d) => d.rings.map((r) => crossings([r])));
+    let size = 0;
+    for (const ring of rows) {
+      ring.forEach((l) => {
+        for (let i = 1; i < l.length; i += 2) size += l[i] - l[i - 1];
+      });
+    }
+    land = { rows, size };
+  }
+  const { geometry } = revealed;
+  const open = crossings(geometry.type === 'Polygon' ? geometry.coordinates : geometry.coordinates.flat());
+  let cleared = 0;
+  for (const ring of land.rows) {
+    ring.forEach((l, row) => {
+      const o = open.get(row);
+      if (!o) return;
+      for (let i = 1; i < l.length; i += 2) {
+        for (let j = 1; j < o.length; j += 2) {
+          cleared += Math.max(0, Math.min(l[i], o[j]) - Math.max(l[i - 1], o[j - 1]));
+        }
+      }
+    });
+  }
+  const percent = (cleared / land.size) * 100;
+  // Merging the shapes leaves tiny rounding gaps, which must not turn a finished island into 99%.
+  return percent > 99.9 ? 100 : percent;
 }

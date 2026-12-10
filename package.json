@@ -36,6 +36,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.23",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -69,6 +70,9 @@
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit",
+    "build:dev": "npx eas-cli@latest build --profile development --platform android",
+    "build:preview": "npx eas-cli@latest build --profile preview --platform android",
+    "update:preview": "npx eas-cli@latest update --channel preview --environment preview",
     "db:test": "bash scripts/db-test.sh",
     "import:places": "node scripts/import-places.js"
   },

@@ -4,10 +4,10 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": {}
+      "env": { "APP_VARIANT": "development" }
     },
-    "preview": { "distribution": "internal" },
-    "production": { "autoIncrement": true }
+    "preview": { "distribution": "internal", "channel": "preview" },
+    "production": { "autoIncrement": true, "channel": "production" }
   },
   "submit": { "production": {} }
 }

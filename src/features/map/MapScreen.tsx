@@ -12,7 +12,7 @@ import type { MapFilter } from '@/lib/categories';
 import { challengesToScore } from '@/lib/challenges';
 import { boundsOf, buildRevealed, distanceMeters, isInMauritius, isWithinUnlockRange, MAX_REVEAL_RADIUS_M, revealRadii } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
-import { districtBounds, districtProgress, DISTRICTS } from '@/lib/regions';
+import { clearedPercent, districtBounds, districtProgress, DISTRICTS } from '@/lib/regions';
 import { toast } from '@/ui';
 
 import {
@@ -28,6 +28,7 @@ import {
   previewCameraForSpot,
   tourStops,
 } from './camera';
+import { ClearedCard } from './ClearedCard';
 import { drawDistanceM, groupPins, MAX_GROUP_ZOOM, zoomStep, zoomToSplit, type PinGroup } from './cluster';
 import { getMapboxToken } from './config';
 import { FogLayer, WorldMask } from './FogLayer';
@@ -96,6 +97,8 @@ function IslandMap() {
   const [lastSpotId, setLastSpotId] = useState<string>();
   const [view, setView] = useState({ zoom: zoomStep(MIN_ZOOM), center: ISLAND_OVERVIEW.centerCoordinate });
   const [touring, setTouring] = useState(false);
+  // Only the cleared areas, without any places on top.
+  const [placesHidden, setPlacesHidden] = useState(false);
   const { revealing, start: startReveal } = useReveal();
 
   // Keeps the live lighting and running challenges up to date while the app is open.
@@ -169,6 +172,7 @@ function IslandMap() {
       DISTRICTS.filter((d) => complete.has(d.name)).flatMap((d) => d.rings),
     );
   }, [spots, radii, discoveredIds, revealingId]);
+  const cleared = useMemo(() => (placesHidden ? clearedPercent(revealed) : 0), [placesHidden, revealed]);
   const growing = useMemo(() => {
     const spot = revealing && spots.find((s) => s.id === revealing.spotId);
     return spot ? { center: spot.coordinate, radiusM: revealing.radiusM } : null;
@@ -233,9 +237,15 @@ function IslandMap() {
     camera.current?.setCamera({ ...ISLAND_OVERVIEW, animationDuration: 1800, animationMode: 'flyTo' });
   }, [stopMotion]);
 
+  const hidePlaces = useCallback(() => {
+    setPlacesHidden(true);
+    showIsland();
+  }, [showIsland]);
+
   const select = useCallback(
     (spot: Spot) => {
       stopMotion();
+      setPlacesHidden(false);
       haptics.light();
       setSelected(spot);
       setLastSpotId(spot.id);
@@ -281,6 +291,7 @@ function IslandMap() {
     (next: Area) => {
       stopMotion();
       setSelected(null);
+      setPlacesHidden(false);
       setFilter('all');
       setFreeOnly(false);
       setLastSpotId(undefined);
@@ -432,12 +443,14 @@ function IslandMap() {
   const endCelebration = useCallback(() => setCelebrating(null), []);
 
   const night = lightPreset === 'night';
-  const fog =
+  const tint =
     mapStyle === 'satellite'
       ? { color: '#14202a', opacity: 0.38 }
       : night
         ? { color: '#02060d', opacity: 0.35 }
         : { color: '#4a5866', opacity: 0.26 };
+  // Without places the fog is the point, so it gets darker and the cleared parts stand out.
+  const fog = placesHidden ? { ...tint, opacity: 0.55 } : tint;
   const tabSpace = Math.max(insets.bottom, 12) + TAB_BAR;
 
   return (
@@ -477,7 +490,7 @@ function IslandMap() {
           <FogLayer revealed={revealed} growing={growing} color={fog.color} opacity={fog.opacity} />
           <WorldMask color={mapStyle === 'satellite' ? SATELLITE_SEA : WATER_COLOR} />
           {location.permission === 'granted' ? <Mapbox.LocationPuck puckBearingEnabled pulsing={{ isEnabled: true }} /> : null}
-          {groups.map((g) => {
+          {(placesHidden ? [] : groups).map((g) => {
             const [spot] = g.spots;
             return g.spots.length > 1 ? (
               <Mapbox.MarkerView key={g.id} coordinate={g.center} allowOverlap allowOverlapWithPuck>
@@ -544,12 +557,22 @@ function IslandMap() {
         touring={touring}
         onTour={tour}
         showControls={!selected}
+        placesHidden={placesHidden}
+        onHidePlaces={hidePlaces}
         controlsBottom={tabSpace + CAROUSEL_HEIGHT + 16}
       />
       {nearby && !celebrating ? (
         <NearbyBanner spot={nearby} checkIn={discoveredIds.has(nearby.id)} top={insets.top + 110} onUnlock={() => unlock(nearby)} />
       ) : null}
-      {!selected ? (
+      {placesHidden ? (
+        <ClearedCard
+          percent={cleared}
+          discovered={discoveredIds.size}
+          total={spots.length}
+          bottom={tabSpace + 8}
+          onShowPlaces={() => setPlacesHidden(false)}
+        />
+      ) : !selected ? (
         <SpotCarousel
           // A new list starts from its first card.
           key={`${filter}-${freeOnly}-${area?.name ?? ''}`}

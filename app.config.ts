@@ -1,22 +1,31 @@
 import type { ExpoConfig } from 'expo/config';
 
+// The development app has its own id, so it can be installed next to the real one.
+const IS_DEV = process.env.APP_VARIANT === 'development';
+const APP_ID = IS_DEV ? 'com.laventir.app.dev' : 'com.laventir.app';
+const PROJECT_ID = '01b72a03-e1d4-4143-b637-5b0cd45d50f9';
+
 const config: ExpoConfig = {
-  name: 'Laventir',
+  name: IS_DEV ? 'Laventir Dev' : 'Laventir',
   slug: 'laventir',
+  // Updates only reach builds with the same version. Raise it whenever native code changes
+  // (a new native package, permission, icon or plugin), then make new builds.
   version: '1.0.0',
+  runtimeVersion: { policy: 'appVersion' },
+  updates: { url: `https://u.expo.dev/${PROJECT_ID}` },
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'laventir',
   userInterfaceStyle: 'automatic',
   ios: {
-    bundleIdentifier: 'com.laventir.app',
+    bundleIdentifier: APP_ID,
     icon: './assets/expo.icon',
     infoPlist: {
       NSLocationWhenInUseUsageDescription: 'Laventir uses your location to unlock spots you visit.',
     },
   },
   android: {
-    package: 'com.laventir.app',
+    package: APP_ID,
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -28,6 +37,8 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-font',
+    // Dev server QR codes always open the development app.
+    ['expo-dev-client', { addGeneratedScheme: IS_DEV }],
     '@rnmapbox/maps',
     [
       'expo-location',
@@ -48,7 +59,7 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   owner: 'zuhayrk13',
-  extra: { eas: { projectId: '01b72a03-e1d4-4143-b637-5b0cd45d50f9' } },
+  extra: { eas: { projectId: PROJECT_ID } },
 };
 
 export default config;

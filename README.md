@@ -65,6 +65,23 @@ npx expo run:android
 npx expo run:ios
 ```
 
+### The standalone app, and sending out changes
+There are two apps, and both can be on the same phone:
+
+| App | Build it with | Use it for |
+|---|---|---|
+| **Laventir Dev** | `npm run build:dev` | Testing changes. Needs the dev server on your laptop. |
+| **Laventir** | `npm run build:preview` | Friends and everyday use. Works without a laptop. |
+
+To send changes in screens, text or features to everyone who has **Laventir**, without a new build:
+```bash
+npm run update:preview -- --message "What changed"
+```
+Phones download it when the app opens and show it the next time the app is opened.
+
+After a change to native code (a new native package, permission, icon or plugin), raise `version` in
+`app.config.ts` and make new builds instead. Updates only reach builds with the same version.
+
 ### Testing unlocks without leaving home
 In development builds, each spot's card has a **"Simulate being here (dev)"** button.
 
