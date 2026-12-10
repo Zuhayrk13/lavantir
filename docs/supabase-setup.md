@@ -1,0 +1,111 @@
+# Connecting Laventir to Supabase
+
+Without these steps the app runs in **demo mode**: everything is fake and stays on your phone.
+This takes about 15 minutes, once.
+
+## 1. Create the project
+
+1. Sign up at [supabase.com](https://supabase.com) (free) and click **New project**.
+2. Name it `laventir`. Choose a strong **database password** and save it in a password manager.
+3. For the region, pick the one closest to Mauritius that's offered (for example South Africa or
+   Mumbai). Closer means a faster app.
+
+## 2. Put the keys in `.env`
+
+In the Supabase dashboard, open **Project Settings → API Keys** (older dashboards: **Settings → API**). Copy:
+
+- the **Project URL** (looks like `https://abcdefgh.supabase.co`)
+- the **anon / publishable** key
+
+Add them to your `.env` next to the Mapbox token:
+
+```
+EXPO_PUBLIC_SUPABASE_URL=https://abcdefgh.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
+
+Never put the **service_role / secret** key in `.env` or in the app. It bypasses every rule.
+
+For cloud builds, give EAS the same two values:
+
+```bash
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://abcdefgh.supabase.co --environment development --visibility plaintext
+```
+
+```bash
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value your-anon-key --environment development --visibility plaintext
+```
+
+## 3. Create the tables
+
+From the project folder:
+
+```bash
+npx supabase login
+```
+
+```bash
+npx supabase link --project-ref abcdefgh
+```
+
+(`abcdefgh` is the part of your Project URL before `.supabase.co`. It asks for the database password.)
+
+```bash
+npx supabase db push --include-seed
+```
+
+This creates the tables, security rules, photo storage and the starter spots.
+
+**If a command doesn't work,** do it by hand instead. In the dashboard, open **SQL Editor**. Paste
+and run each file from `supabase/migrations/` in order (`…01_core`, `…02_social`, `…03_storage`),
+then `supabase/seed.sql`.
+
+## 4. Make email links open the app
+
+In **Authentication → URL Configuration**:
+
+- **Site URL:** `laventir://auth-callback`
+- **Redirect URLs:** add `laventir://**` and `exp+laventir://**` (the second one is for development builds)
+
+Without this, the "confirm your email" and "reset password" links open a broken web page.
+
+Email confirmation is on by default. Keep it on. Supabase's built-in email sender only sends
+a few emails per hour, which is fine for testing. Before launch, connect a real email service
+under **Authentication → Emails → SMTP Settings** ([Resend](https://resend.com) has a free tier).
+
+## 5. Make yourself admin
+
+1. Sign up in the app with your own email and confirm it.
+2. In **SQL Editor**, run (with your email):
+
+   ```sql
+   update public.profiles set is_admin = true
+   where id = (select id from auth.users where email = 'you@example.com');
+   ```
+
+3. Log out and back in. **Settings → Admin → Review queue** now appears.
+
+Nobody can make themselves admin from the app. Only this SQL can do it.
+
+## 6. Load all the places in Mauritius
+
+This downloads named beaches, waterfalls, peaks, viewpoints, nature reserves and heritage sites
+from Wikidata and OpenStreetMap:
+
+```bash
+npm run import:places
+```
+
+It writes `supabase/seed/places.sql`. Load it with `npx supabase db push --include-seed`, or
+paste it into the SQL Editor.
+
+Imported places are live straight away but marked **not checked**. They show up in **Admin →
+Check**, where you can confirm the pin, fix it, write a description, or remove the place.
+
+OpenStreetMap data requires a credit line. The app shows it under **Settings → About**.
+
+## Running the database tests (optional)
+
+`npm run db:test` checks every security rule against a local PostgreSQL with PostGIS and pgTAP
+(on Ubuntu: `sudo apt install postgresql-16 postgresql-16-postgis-3 postgresql-16-pgtap libtap-parser-sourcehandler-pgtap`).
+You don't need this to use the app.

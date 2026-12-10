@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global __dirname */
 /*
  * Builds the list of places in Mauritius for the app's database.
  *

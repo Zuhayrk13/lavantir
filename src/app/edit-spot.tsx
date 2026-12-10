@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAdminActions, useSession, useSpot } from '@/data/hooks';
-import type { Difficulty, LngLat, SpotCategory } from '@/data/types';
+import type { Difficulty, LngLat, Spot, SpotCategory } from '@/data/types';
 import { TextField } from '@/features/auth/TextField';
 import { useUserLocation } from '@/features/map/useUserLocation';
 import { LocationPicker } from '@/features/submit/LocationPicker';
@@ -16,33 +16,28 @@ import { Button, Segmented, Text, toast, useTheme } from '@/ui';
 
 /** Admins fix a spot: name, type, description, and the exact pin. */
 export default function EditSpotScreen() {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { id = '' } = useLocalSearchParams<{ id?: string }>();
   const me = useSession((s) => s.user);
   const { data: spot } = useSpot(id);
+  if (!me?.isAdmin || !spot) return null;
+  // Keyed so the form starts from this spot's current values.
+  return <EditSpotForm key={spot.id} spot={spot} />;
+}
+
+function EditSpotForm({ spot }: { spot: Spot }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const location = useUserLocation();
   const { updateSpot } = useAdminActions();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<SpotCategory>('nature');
-  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
-  const [coordinate, setCoordinate] = useState<LngLat | null>(null);
+  const [name, setName] = useState(spot.name);
+  const [description, setDescription] = useState(spot.description);
+  const [category, setCategory] = useState<SpotCategory>(spot.category);
+  const [difficulty, setDifficulty] = useState<Difficulty>(spot.difficulty);
+  const [coordinate, setCoordinate] = useState<LngLat | null>(spot.coordinate);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!spot) return;
-    setName(spot.name);
-    setDescription(spot.description);
-    setCategory(spot.category);
-    setDifficulty(spot.difficulty);
-    setCoordinate(spot.coordinate);
-  }, [spot]);
-
-  if (!me?.isAdmin) return null;
-
   const save = async () => {
-    if (!spot || !coordinate || name.trim().length < 2) return;
+    if (!coordinate || name.trim().length < 2) return;
     setSaving(true);
     try {
       await updateSpot(spot.id, {
@@ -71,8 +66,7 @@ export default function EditSpotScreen() {
         <Text variant="heading">Edit spot</Text>
         <View style={{ width: 26 }} />
       </View>
-      {spot ? (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
           <LocationPicker value={coordinate} onChange={setCoordinate} initialCenter={spot.coordinate} myLocation={location.coordinate} />
           <TextField label="Name" value={name} onChangeText={setName} maxLength={80} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -106,7 +100,6 @@ export default function EditSpotScreen() {
           />
           <Button title="Save" onPress={save} loading={saving} />
         </ScrollView>
-      ) : null}
     </KeyboardAvoidingView>
   );
 }

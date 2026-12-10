@@ -4,19 +4,27 @@
 visitors out exploring the island. Every account starts with a grey map of
 Mauritius, and the only way to colour it in is to go to the spots in person.
 
-## Stage 1 (current)
+## What's in the app
 
-- A 3D terrain map of Mauritius that starts grey and gets a 1.5 km circle of colour around each spot you discover
-- Animated spot pins, a camera that flies to a spot when you tap it, and a slide-up card with details and small local restaurants nearby
-- GPS unlocks within 200 m of a spot, with an animation and a vibration
-- Sign up and log in (accounts are fake and stored on the phone for now)
-- Feed, leaderboard and profile screens filled with sample data
-- 15 preset spots. Restaurants are **fictional samples** and spot photos are gradient placeholders
+- A 3D map of Mauritius that starts grey and colours in around every spot you discover in person (GPS, within 200 m, checked by the database)
+- Spot pages with photos, nearby small local restaurants, and who else discovered it
+- **Add a spot:** anyone can send a new place (with 1–3 photos). An admin approves it before it appears. Adding doesn't count as discovering.
+- **Suggest a restaurant** near any spot, also approved by an admin
+- **Feed:** post spots you discovered (up to 4 photos), with Following / Everyone tabs, likes and follows
+- **Safety:** report posts and block people. Reported posts go to the admin queue.
+- **Admin screen:** review new spots, restaurants and reports, and check imported places
+- Leaderboard, badges, profile photos, settings
 
-There's no backend yet. All data goes through the interfaces in `src/data/repositories.ts`.
-The fake versions are in `src/data/mock/`. To connect a real backend, write new versions
-of those interfaces and pass them to `DataProvider` (`src/data/DataProvider.tsx`). Screens
-don't need to change.
+## Backend
+
+The app runs on **Supabase**. Follow [docs/supabase-setup.md](docs/supabase-setup.md) to connect your project.
+
+Until then it runs in **demo mode**, with sample data that stays on the phone. In demo mode every
+account is an admin, so you can try the review screens.
+
+- Database tables, security rules and functions: `supabase/migrations/`
+- Starter spots: `supabase/seed.sql`
+- Island-wide places: `npm run import:places`, which writes `supabase/seed/places.sql`
 
 ## Setup
 
@@ -25,7 +33,8 @@ don't need to change.
    ```bash
    npm install
    ```
-3. Create a free [Mapbox](https://account.mapbox.com) account, copy your **default
+3. (Optional) Connect Supabase: see [docs/supabase-setup.md](docs/supabase-setup.md).
+4. Create a free [Mapbox](https://account.mapbox.com) account, copy your **default
    public token** (it starts with `pk.`), then:
    ```bash
    cp .env.example .env
@@ -68,6 +77,8 @@ In development builds, each spot's card has a **"Simulate being here (dev)"** bu
 | `npm test` | Run the unit tests |
 | `npm run typecheck` | Run the TypeScript checks |
 | `npm run lint` | Run the linter |
+| `npm run db:test` | Test the database rules against a local PostgreSQL (see the setup guide) |
+| `npm run import:places` | Download the places of Mauritius into `supabase/seed/places.sql` |
 
 ## Project layout
 

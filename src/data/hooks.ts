@@ -63,31 +63,33 @@ export const useFeed = (query: FeedQuery = {}) => {
 export function useFeedPager(query: FeedQuery = {}) {
   const repos = useRepositories();
   const first = useFeed(query);
-  const [older, setOlder] = useState<FeedPost[]>([]);
-  const [done, setDone] = useState(false);
+  // Older pages belong to the first page they were loaded after; a fresh first page (refresh, new
+  // post, other tab) drops them and starts paging again.
+  const [paged, setPaged] = useState<{ base?: FeedPost[]; older: FeedPost[]; done: boolean }>({ older: [], done: false });
   const [loadingMore, setLoadingMore] = useState(false);
-
-  // A fresh first page (refresh, new post, other tab) starts paging again.
-  useEffect(() => {
-    setOlder([]);
-    setDone(false);
-  }, [first.data]);
+  const current = paged.base === first.data;
+  const older = current ? paged.older : [];
+  const done = current && paged.done;
 
   const posts = [...(first.data ?? []), ...older];
   const last = posts[posts.length - 1];
 
   const loadMore = useCallback(async () => {
     if (done || loadingMore || !last) return;
+    const base = first.data;
     setLoadingMore(true);
     try {
       const page = await repos.feed.list({ ...query, before: last.createdAt });
-      if (!page.length) setDone(true);
-      else setOlder((o) => [...o, ...page.filter((p) => !o.some((x) => x.id === p.id))]);
+      setPaged((p) => {
+        const prev = p.base === base ? p.older : [];
+        if (!page.length) return { base, older: prev, done: true };
+        return { base, older: [...prev, ...page.filter((x) => !prev.some((o) => o.id === x.id))], done: false };
+      });
     } finally {
       setLoadingMore(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repos, done, loadingMore, last?.createdAt, query.scope, query.authorId, query.spotId]);
+  }, [repos, done, loadingMore, last?.createdAt, first.data, query.scope, query.authorId, query.spotId]);
 
   return { posts, loading: first.loading, error: first.error, refresh: first.refresh, loadMore, loadingMore, done };
 }

@@ -50,12 +50,6 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
     return data.session?.user.id ?? null;
   }
 
-  async function requireMe(): Promise<string> {
-    const id = await myId();
-    if (!id) throw new Error('Please log in again.');
-    return id;
-  }
-
   async function profile(id: string, email = ''): Promise<User | null> {
     const row = must(await db.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle()) as ProfileRow | null;
     return row ? userFromProfile(base, row, email) : null;
