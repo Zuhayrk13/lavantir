@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(32);
 
 select tests.create_user('alice@example.com', 'Alice') as alice \gset
 select tests.create_user('bob@example.com', 'Bob') as bob \gset
@@ -48,6 +48,7 @@ select throws_ok(
 select is((select photo_paths from public.feed('everyone') where id = :'post'::uuid),
   array[(:'alice')::text || '/1.jpg', (:'alice')::text || '/2.jpg'], 'feed returns photo paths in order');
 select is((select count(*)::int from public.feed('everyone', null, 20, :'alice'::uuid)), 1, 'a profile shows that person''s posts');
+select is((select count(*)::int from public.feed('everyone', null, 20, null, 'test-falls')), 1, 'a spot page shows posts about that spot');
 
 -- Following
 select is((select count(*)::int from public.feed('following')), 0, 'following feed is empty before following anyone');

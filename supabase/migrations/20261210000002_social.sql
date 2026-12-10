@@ -141,13 +141,15 @@ end $$;
 
 /**
  * Newest posts first. scope: 'everyone' or 'following'. Pass p_before (the last post's time) to page.
- * p_author limits to one person's posts (profiles). Removed posts and blocked people never appear.
+ * p_author limits to one person's posts (profiles), p_spot to one spot (spot pages).
+ * Removed posts and blocked people never appear.
  */
 create function public.feed(
   p_scope text default 'everyone',
   p_before timestamptz default null,
   p_limit int default 20,
-  p_author uuid default null
+  p_author uuid default null,
+  p_spot text default null
 )
 returns table (
   id uuid, author_id uuid, author_name text, author_avatar_path text, author_avatar_color text,
@@ -167,6 +169,7 @@ language sql stable security definer set search_path = '' as $$
   where p.removed_at is null
     and (p_before is null or p.created_at < p_before)
     and (p_author is null or p.author_id = p_author)
+    and (p_spot is null or p.spot_id = p_spot)
     and (auth.uid() is null or not public.is_blocked_between(auth.uid(), p.author_id))
     and (
       p_scope <> 'following'

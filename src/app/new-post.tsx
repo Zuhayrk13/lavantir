@@ -11,9 +11,11 @@ import type { Spot } from '@/data/types';
 import { CATEGORY_LABEL } from '@/lib/categories';
 import { haptics } from '@/lib/haptics';
 import { persistPhoto, pickPhoto } from '@/lib/photos';
+import { isDemoMode } from '@/data/supabase/config';
 import { Button, CATEGORY_ICONS, SpotImage, Text, toast, useTheme } from '@/ui';
 
 const MAX_CAPTION = 300;
+const MAX_PHOTOS = 4;
 
 export default function NewPostScreen() {
   const theme = useTheme();
@@ -22,7 +24,9 @@ export default function NewPostScreen() {
   const { data: spots = [] } = useSpots();
   const { discoveredIds } = useMyDiscoveries();
   const createPost = useCreatePost();
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [current, setCurrent] = useState(0);
+  const photo = photos[current] ?? photos[0] ?? null;
   const [spotId, setSpotId] = useState<string | null>(params.spot ?? null);
   const [caption, setCaption] = useState('');
   const [query, setQuery] = useState('');
@@ -48,7 +52,15 @@ export default function NewPostScreen() {
       return;
     }
     haptics.light();
-    setPhoto(result.uri);
+    setPhotos((p) => {
+      const next = [...p, result.uri].slice(0, MAX_PHOTOS);
+      setCurrent(next.length - 1);
+      return next;
+    });
+  };
+  const removeCurrent = () => {
+    setPhotos((p) => p.filter((_, i) => i !== current));
+    setCurrent(0);
   };
 
   const canPost = !!photo && !!spot && !posting;
@@ -58,13 +70,14 @@ export default function NewPostScreen() {
     if (!photo || !spot) return;
     setPosting(true);
     try {
-      const imageUri = await persistPhoto(photo);
-      await createPost({ spotId: spot.id, caption, imageUris: [imageUri] });
+      // Demo mode keeps photos on the phone; with the backend they are uploaded straight away.
+      const imageUris = isDemoMode() ? await Promise.all(photos.map(persistPhoto)) : photos;
+      await createPost({ spotId: spot.id, caption, imageUris });
       haptics.success();
       toast('Posted to the feed', 'checkmark-circle');
       router.back();
-    } catch {
-      Alert.alert('Could not post', 'Please try again.');
+    } catch (e) {
+      Alert.alert('Could not post', e instanceof Error ? e.message : 'Please try again.');
       setPosting(false);
     }
   };
@@ -93,16 +106,31 @@ export default function NewPostScreen() {
           <Animated.View entering={ZoomIn.springify().damping(16)}>
             <Image source={{ uri: photo }} style={[styles.photo, { borderRadius: theme.radii.lg }]} contentFit="cover" />
             <View style={styles.photoActions}>
-              <Pressable onPress={() => choose('library')} style={styles.photoButton} accessibilityLabel="Change photo">
-                <Ionicons name="images" size={16} color="#fff" />
-                <Text variant="caption" style={{ color: '#fff' }}>
-                  Change
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => setPhoto(null)} style={styles.photoButton} accessibilityLabel="Remove photo">
+              {photos.length < MAX_PHOTOS ? (
+                <Pressable onPress={() => choose('library')} style={styles.photoButton} accessibilityLabel="Add another photo">
+                  <Ionicons name="add" size={16} color="#fff" />
+                  <Text variant="caption" style={{ color: '#fff' }}>
+                    Add ({photos.length}/{MAX_PHOTOS})
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={removeCurrent} style={styles.photoButton} accessibilityLabel="Remove this photo">
                 <Ionicons name="trash" size={16} color="#fff" />
               </Pressable>
             </View>
+            {photos.length > 1 ? (
+              <View style={styles.thumbs}>
+                {photos.map((uri, i) => (
+                  <Pressable key={uri} onPress={() => setCurrent(i)} accessibilityLabel={`Photo ${i + 1}`}>
+                    <Image
+                      source={{ uri }}
+                      style={[styles.thumb, { borderColor: i === current ? theme.colors.primary : 'transparent' }]}
+                      contentFit="cover"
+                    />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
           </Animated.View>
         ) : (
           <View style={[styles.empty, { borderColor: theme.colors.border, borderRadius: theme.radii.lg, backgroundColor: theme.colors.surface }]}>
@@ -228,7 +256,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   photo: { width: '100%', aspectRatio: 4 / 5 },
-  photoActions: { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', gap: 8 },
+  photoActions: { position: 'absolute', right: 12, top: 12, flexDirection: 'row', gap: 8 },
+  thumbs: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  thumb: { width: 56, height: 70, borderRadius: 10, borderWidth: 2 },
   photoButton: {
     flexDirection: 'row',
     alignItems: 'center',

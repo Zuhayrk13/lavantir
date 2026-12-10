@@ -172,7 +172,7 @@ export function createMockRepositories(): Repositories {
       },
     },
     feed: {
-      async list({ scope = 'everyone', before, authorId } = {}) {
+      async list({ scope = 'everyone', before, authorId, spotId } = {}) {
         const userId = await me();
         const following = userId ? asArray<string>(await readJson(`list:following:${userId}`, [])) : [];
         const all = [...(await posts()).filter((p) => !p.removed).map(upgradePost), ...SEED_FEED];
@@ -180,6 +180,7 @@ export function createMockRepositories(): Repositories {
         for (const p of all) {
           if (before && p.createdAt >= before) continue;
           if (authorId && p.author.id !== authorId) continue;
+          if (spotId && p.spotId !== spotId) continue;
           if (scope === 'following' && !following.includes(p.author.id)) continue;
           if (await blockedEitherWay(userId, p.author.id)) continue;
           out.push(p);

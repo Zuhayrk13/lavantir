@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { View } from 'react-native';
 
 import type { User } from '@/data/types';
@@ -13,7 +14,18 @@ export function initials(name: string): string {
     .join('');
 }
 
-export function Avatar({ user, size = 40 }: { user: Pick<User, 'displayName' | 'avatarColor'>; size?: number }) {
+export function Avatar({ user, size = 40 }: { user: Pick<User, 'displayName' | 'avatarColor'> & Pick<Partial<User>, 'avatarUrl'>; size?: number }) {
+  if (user.avatarUrl) {
+    return (
+      <Image
+        source={{ uri: user.avatarUrl }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: user.avatarColor }}
+        contentFit="cover"
+        transition={200}
+        accessibilityLabel={user.displayName}
+      />
+    );
+  }
   return (
     <View
       style={{

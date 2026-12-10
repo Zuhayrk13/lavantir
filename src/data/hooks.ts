@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useRepositories } from './DataProvider';
 import type { FeedQuery, NewRestaurantInput, NewSpotInput, ReportReason, Repositories, UserListName } from './repositories';
-import type { LngLat } from './types';
+import type { FeedPost, LngLat } from './types';
 import { useAdminStore, useDiscoveryStore, useFeedStore, useListsStore, useSession } from './session';
 
 export { useRepositories } from './DataProvider';
@@ -56,8 +56,41 @@ export const useRestaurants = (spotId: string | undefined) =>
   useAsync((r) => (spotId ? r.restaurants.listForSpot(spotId) : Promise.resolve([])), [spotId]);
 export const useFeed = (query: FeedQuery = {}) => {
   const version = useFeedStore((s) => s.version);
-  return useAsync((r) => r.feed.list(query), [version, query.scope, query.authorId, query.before]);
+  return useAsync((r) => r.feed.list(query), [version, query.scope, query.authorId, query.spotId, query.before]);
 };
+
+/** The feed with "load more": older pages are fetched as the list scrolls. */
+export function useFeedPager(query: FeedQuery = {}) {
+  const repos = useRepositories();
+  const first = useFeed(query);
+  const [older, setOlder] = useState<FeedPost[]>([]);
+  const [done, setDone] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // A fresh first page (refresh, new post, other tab) starts paging again.
+  useEffect(() => {
+    setOlder([]);
+    setDone(false);
+  }, [first.data]);
+
+  const posts = [...(first.data ?? []), ...older];
+  const last = posts[posts.length - 1];
+
+  const loadMore = useCallback(async () => {
+    if (done || loadingMore || !last) return;
+    setLoadingMore(true);
+    try {
+      const page = await repos.feed.list({ ...query, before: last.createdAt });
+      if (!page.length) setDone(true);
+      else setOlder((o) => [...o, ...page.filter((p) => !o.some((x) => x.id === p.id))]);
+    } finally {
+      setLoadingMore(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repos, done, loadingMore, last?.createdAt, query.scope, query.authorId, query.spotId]);
+
+  return { posts, loading: first.loading, error: first.error, refresh: first.refresh, loadMore, loadingMore, done };
+}
 
 export function useCreatePost() {
   const repos = useRepositories();

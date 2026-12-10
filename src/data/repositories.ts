@@ -98,6 +98,8 @@ export interface FeedQuery {
   before?: string;
   /** Only this person's posts. */
   authorId?: string;
+  /** Only posts about this spot. */
+  spotId?: string;
 }
 
 export interface FeedRepository {

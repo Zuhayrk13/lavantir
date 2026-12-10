@@ -5,6 +5,7 @@ export { Chip } from './Chip';
 export { Confetti } from './Confetti';
 export { CATEGORY_ICONS, GradientImage } from './GradientImage';
 export { ScreenHeader } from './ScreenHeader';
+export { OptionsSheet, type SheetOption } from './OptionsSheet';
 export { Segmented } from './Segmented';
 export { SpotImage } from './SpotImage';
 export { Text } from './Text';

@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useFeed, useSession, useSpots, useUserList } from '@/data/hooks';
+import { useFeedPager, useSpots } from '@/data/hooks';
 import { PostCard } from '@/features/feed/PostCard';
 import { haptics } from '@/lib/haptics';
 import { Button, Card, ScreenHeader, Segmented, Text, useTheme } from '@/ui';
@@ -15,13 +15,11 @@ type Tab = 'all' | 'following';
 export default function FeedScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const me = useSession((s) => s.user);
-  const { data: posts = [], loading, refresh } = useFeed();
-  const { data: spots = [] } = useSpots();
-  const following = useUserList('following');
   const [tab, setTab] = useState<Tab>('all');
-
-  const visible = tab === 'all' ? posts : posts.filter((p) => following.ids.has(p.author.id) || p.author.id === me?.id);
+  const { posts: visible, loading, refresh, loadMore, loadingMore } = useFeedPager({
+    scope: tab === 'following' ? 'following' : 'everyone',
+  });
+  const { data: spots = [] } = useSpots();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
@@ -62,8 +60,11 @@ export default function FeedScreen() {
       <FlatList
         data={visible}
         keyExtractor={(p) => p.id}
-        refreshing={loading}
+        refreshing={loading && visible.length > 0}
         onRefresh={refresh}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.6}
+        ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 12 }} color={theme.colors.primary} /> : undefined}
         contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: insets.bottom + 110 }}
         ListEmptyComponent={
           loading ? undefined : (

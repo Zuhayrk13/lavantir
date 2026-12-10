@@ -28,3 +28,23 @@ test('does not show the previous spot’s restaurants while the next spot loads'
   await act(async () => releaseB());
   await waitFor(() => expect(result.current.data).toEqual([]));
 });
+
+test('the feed loads older posts page by page and stops at the end', async () => {
+  const { useFeedPager } = jest.requireActual('@/data/hooks') as typeof import('@/data/hooks');
+  const repos = createMockRepositories();
+  const mk = (i: number) => ({
+    id: `p${i}`, author: { id: 'a', displayName: 'A', email: '', avatarColor: '#000' }, spotId: 's', caption: '',
+    createdAt: new Date(Date.UTC(2026, 0, 1, 0, 100 - i)).toISOString(), likes: 0, gradient: ['#000', '#fff'] as [string, string],
+  });
+  const all = Array.from({ length: 25 }, (_, i) => mk(i));
+  repos.feed.list = async ({ before } = {}) => all.filter((p) => !before || p.createdAt < before).slice(0, 20);
+  const wrapper = ({ children }: { children: ReactNode }) => <DataProvider repositories={repos}>{children}</DataProvider>;
+  const { result } = await renderHook(() => useFeedPager({}), { wrapper });
+  await waitFor(() => expect(result.current.posts).toHaveLength(20));
+  await act(async () => result.current.loadMore());
+  expect(result.current.posts).toHaveLength(25);
+  expect(new Set(result.current.posts.map((p) => p.id)).size).toBe(25);
+  await act(async () => result.current.loadMore());
+  expect(result.current.posts).toHaveLength(25);
+  expect(result.current.done).toBe(true);
+});

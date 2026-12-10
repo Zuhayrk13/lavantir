@@ -44,7 +44,7 @@ export default function SpotScreen() {
   const { data: spot, loading } = useSpot(id);
   const { data: spots = [] } = useSpots();
   const { data: restaurants = [] } = useRestaurants(id);
-  const { data: feed = [] } = useFeed();
+  const { data: feed = [] } = useFeed({ spotId: id });
   const { discoveredIds } = useMyDiscoveries();
   const saved = useUserList('saved');
   const location = useUserLocation();

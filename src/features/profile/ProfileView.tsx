@@ -80,7 +80,7 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
   const user: User | null | undefined = isMe ? me : other;
   const { data: stats } = useUserStats(userId);
   const { data: spots = [] } = useSpots();
-  const { data: feed = [] } = useFeed();
+  const { data: feed = [] } = useFeed({ authorId: userId });
   const mine = useMyDiscoveries();
   const following = useUserList('following');
   const saved = useUserList('saved');

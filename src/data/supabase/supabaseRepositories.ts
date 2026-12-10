@@ -201,9 +201,15 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
     },
 
     feed: {
-      async list({ scope = 'everyone', before, authorId } = {}) {
+      async list({ scope = 'everyone', before, authorId, spotId } = {}) {
         const rows = must(
-          await db.rpc('feed', { p_scope: scope, p_before: before ?? null, p_limit: FEED_PAGE, p_author: authorId ?? null }),
+          await db.rpc('feed', {
+            p_scope: scope,
+            p_before: before ?? null,
+            p_limit: FEED_PAGE,
+            p_author: authorId ?? null,
+            p_spot: spotId ?? null,
+          }),
         ) as FeedRow[];
         return rows.map((r) => postFromFeedRow(base, r));
       },
