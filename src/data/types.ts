@@ -3,6 +3,8 @@ export type LngLat = [number, number];
 
 export type Difficulty = 'easy' | 'moderate' | 'hard';
 export type SpotCategory = 'waterfall' | 'beach' | 'viewpoint' | 'hike' | 'nature' | 'heritage';
+/** unknown: we are not sure, so the app says "check before you go". */
+export type EntryFee = 'free' | 'paid' | 'unknown';
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 
 export interface Spot {
@@ -14,6 +16,9 @@ export interface Spot {
   coordinate: LngLat;
   difficulty: Difficulty;
   gradient: [string, string];
+  entryFee?: EntryFee;
+  /** Why it costs something, or what to know before going. */
+  feeNote?: string;
   /** Absent means approved (preset spots). */
   status?: ReviewStatus;
   rejectionReason?: string;
@@ -78,5 +83,36 @@ export interface UserStats {
 export interface LeaderboardEntry {
   user: User;
   discoveredCount: number;
+  rank: number;
+}
+
+/** most: the most places wins. race: the first to visit `target` places wins. */
+export type ChallengeGoal = 'most' | 'race';
+
+export interface Challenge {
+  id: string;
+  name: string;
+  goal: ChallengeGoal;
+  target?: number;
+  /** Friends can join with this. */
+  code: string;
+  startsAt: string;
+  endsAt: string;
+  creatorId: string;
+  creatorName: string;
+  myStatus: 'invited' | 'joined';
+  joinedCount: number;
+  /** The places that count, or null when every place does. */
+  spotIds: string[] | null;
+  /** Places I have visited for this challenge. */
+  visitedIds: string[];
+}
+
+export interface ChallengeStanding {
+  user: User;
+  status: 'invited' | 'joined';
+  visited: number;
+  /** When they reached the target of a race. */
+  finishedAt?: string;
   rank: number;
 }

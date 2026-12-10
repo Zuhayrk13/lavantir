@@ -9,8 +9,9 @@ import { useMyDiscoveries, useRestaurants } from '@/data/hooks';
 import type { LngLat, Spot } from '@/data/types';
 import { CATEGORY_SINGULAR, DIFFICULTY_LABEL, VISIT_TIME } from '@/lib/categories';
 import { spotHref } from '@/lib/routes';
-import { distanceMeters, formatDistance, UNLOCK_RANGE_M } from '@/lib/geo';
+import { distanceMeters, formatDistance, isWithinUnlockRange, UNLOCK_RANGE_M } from '@/lib/geo';
 import { getUnlockState, type UnlockState } from '@/lib/unlock';
+import { FeeChip, FeeNotice } from '@/features/spot/FeeInfo';
 import { SpotActions } from '@/features/spot/SpotActions';
 import { Button, CATEGORY_ICONS, Chip, SpotImage, Text, useTheme } from '@/ui';
 
@@ -30,12 +31,15 @@ const ACTION: Record<UnlockState, { title: string; disabled: boolean }> = {
 export function SpotSheet({
   spot,
   userLocation,
+  scoresFor,
   onClose,
   onUnlock,
   onRequestLocation,
 }: {
   spot: Spot | null;
   userLocation: LngLat | null;
+  /** Names of running challenges where a visit still counts. */
+  scoresFor: string[];
   onClose(): void;
   onUnlock(spot: Spot): void;
   onRequestLocation(): void;
@@ -52,7 +56,12 @@ export function SpotSheet({
   }, [spot]);
 
   const state = spot ? getUnlockState(spot, userLocation, discoveredIds) : 'too-far';
-  const action = ACTION[state];
+  // A place you already know can still score in a challenge: you check in by being there.
+  const checkIn = state === 'discovered' && scoresFor.length > 0;
+  const canCheckIn = checkIn && !!spot && !!userLocation && isWithinUnlockRange(userLocation, spot.coordinate);
+  const action = checkIn
+    ? { title: canCheckIn ? 'Check in for your challenge' : `Get within ${UNLOCK_RANGE_M} m to check in`, disabled: !canCheckIn }
+    : ACTION[state];
   const distance = spot && userLocation ? formatDistance(distanceMeters(userLocation, spot.coordinate)) : null;
 
   return (
@@ -80,25 +89,36 @@ export function SpotSheet({
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
               <Chip label={DIFFICULTY_LABEL[spot.difficulty]} tone="primary" />
               <Chip label={VISIT_TIME[spot.difficulty]} icon={<Ionicons name="time-outline" size={12} color={theme.colors.textMuted} />} />
+              <FeeChip spot={spot} />
               {distance ? (
                 <Chip label={`${distance} away`} icon={<Ionicons name="navigate-outline" size={12} color={theme.colors.textMuted} />} />
               ) : null}
             </View>
           </View>
 
+          <FeeNotice spot={spot} />
+          {scoresFor.length > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="trophy-outline" size={16} color={theme.colors.primary} />
+              <Text variant="caption" color="primary" style={{ flex: 1 }}>
+                Counts for {scoresFor.join(', ')}
+              </Text>
+            </View>
+          ) : null}
+
           <Button
             title={action.title}
             disabled={action.disabled}
             onPress={() => (state === 'no-location' ? onRequestLocation() : onUnlock(spot))}
             icon={
-              state === 'in-range' ? (
+              state === 'in-range' || canCheckIn ? (
                 <Ionicons name="sparkles" size={18} color={theme.colors.onPrimary} />
               ) : state === 'discovered' ? (
                 <Ionicons name="checkmark-circle" size={18} color={theme.colors.text} />
               ) : undefined
             }
           />
-          {__DEV__ && state !== 'discovered' ? (
+          {__DEV__ && (state !== 'discovered' || checkIn) ? (
             <Button title="Simulate being here (dev)" variant="ghost" onPress={() => onUnlock(spot)} />
           ) : null}
 

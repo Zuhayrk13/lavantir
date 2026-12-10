@@ -23,7 +23,7 @@ delete from storage.objects where name = (:'bob')::text || '/me.jpg';
 select tests.as_postgres();
 select is((select count(*)::int from storage.objects where name = (:'bob')::text || '/me.jpg'), 1, 'you cannot delete someone else''s photo');
 
-select is((select count(*)::int from public.spots where source = 'seed' and status = 'approved'), 15, 'preset spots are loaded');
+select is((select count(*)::int from public.spots where source = 'seed' and status = 'approved'), 162, 'preset spots are loaded');
 
 select * from finish();
 rollback;

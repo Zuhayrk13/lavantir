@@ -5,7 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAdminActions, useSession, useSpot } from '@/data/hooks';
-import type { Difficulty, LngLat, Spot, SpotCategory } from '@/data/types';
+import type { Difficulty, EntryFee, LngLat, Spot, SpotCategory } from '@/data/types';
 import { TextField } from '@/features/auth/TextField';
 import { useUserLocation } from '@/features/map/useUserLocation';
 import { LocationPicker } from '@/features/submit/LocationPicker';
@@ -33,6 +33,8 @@ function EditSpotForm({ spot }: { spot: Spot }) {
   const [description, setDescription] = useState(spot.description);
   const [category, setCategory] = useState<SpotCategory>(spot.category);
   const [difficulty, setDifficulty] = useState<Difficulty>(spot.difficulty);
+  const [entryFee, setEntryFee] = useState<EntryFee>(spot.entryFee ?? 'unknown');
+  const [feeNote, setFeeNote] = useState(spot.feeNote ?? '');
   const [coordinate, setCoordinate] = useState<LngLat | null>(spot.coordinate);
   const [saving, setSaving] = useState(false);
 
@@ -45,6 +47,8 @@ function EditSpotForm({ spot }: { spot: Spot }) {
         description: description.trim(),
         category,
         difficulty,
+        entryFee,
+        feeNote: feeNote.trim(),
         coordinate,
         region: regionFor(coordinate),
       });
@@ -89,6 +93,22 @@ function EditSpotForm({ spot }: { spot: Spot }) {
             ]}
             value={difficulty}
             onChange={setDifficulty}
+          />
+          <Segmented
+            options={[
+              { key: 'free', label: 'Free entry' },
+              { key: 'paid', label: 'Entry fee' },
+              { key: 'unknown', label: 'Not sure' },
+            ]}
+            value={entryFee}
+            onChange={setEntryFee}
+          />
+          <TextField
+            label="About the fee (optional)"
+            value={feeNote}
+            onChangeText={setFeeNote}
+            maxLength={160}
+            placeholder="Ticket at the entrance"
           />
           <TextField
             label="Description"

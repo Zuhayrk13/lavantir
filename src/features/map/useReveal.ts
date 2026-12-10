@@ -14,7 +14,7 @@ export function useReveal() {
     frame.current = null;
   };
 
-  const start = useCallback((spotId: string) => {
+  const start = useCallback((spotId: string, fullRadiusM: number) => {
     stop();
     const startedAt = Date.now();
     let lastUpdate = 0;
@@ -28,7 +28,7 @@ export function useReveal() {
       }
       if (elapsed - lastUpdate >= FRAME_MS) {
         lastUpdate = elapsed;
-        setRevealing({ spotId, radiusM: revealRadiusAt(elapsed) });
+        setRevealing({ spotId, radiusM: revealRadiusAt(elapsed, fullRadiusM) });
       }
       frame.current = requestAnimationFrame(tick);
     };

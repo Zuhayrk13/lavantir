@@ -51,21 +51,25 @@ npx supabase link --project-ref abcdefgh
 (`abcdefgh` is the part of your Project URL before `.supabase.co`. It asks for the database password.)
 
 ```bash
-npx supabase db push --include-seed
+npx supabase db push --remote --include-seed
 ```
 
-This creates the tables, security rules, photo storage and the starter spots.
+This creates the tables, security rules, photo storage and all the places. `--remote` matters: without
+it, recent versions of the tool look for a database on your own computer.
 
 **If a command doesn't work,** do it by hand instead. In the dashboard, open **SQL Editor**. Paste
-and run each file from `supabase/migrations/` in order (`…01_core`, `…02_social`, `…03_storage`),
-then `supabase/seed.sql`.
+and run each file from `supabase/migrations/` in order of their number (`…01_core` to `…05_challenges`),
+then `supabase/seed/places.sql`.
+
+Do not run `supabase config push`. The settings in `supabase/config.jsonc` are for local testing and
+would turn off email confirmation in your real project.
 
 ## 4. Make email links open the app
 
 In **Authentication → URL Configuration**:
 
 - **Site URL:** `laventir://auth-callback`
-- **Redirect URLs:** add `laventir://**` and `exp+laventir://**` (the second one is for development builds)
+- **Redirect URLs:** add `laventir://**`
 
 Without this, the "confirm your email" and "reset password" links open a broken web page.
 
@@ -87,19 +91,21 @@ under **Authentication → Emails → SMTP Settings** ([Resend](https://resend.c
 
 Nobody can make themselves admin from the app. Only this SQL can do it.
 
-## 6. Load all the places in Mauritius
+## 6. Update the places
 
-This downloads named beaches, waterfalls, peaks, viewpoints, nature reserves and heritage sites
-from Wikidata and OpenStreetMap:
+Step 3 already loaded the places. They come from a hand-picked list in `scripts/places/catalog.js`,
+with entry fees in `scripts/places/fees.js`. After changing either file, look up the exact positions
+and districts again in OpenStreetMap:
 
 ```bash
 npm run import:places
 ```
 
-It writes `supabase/seed/places.sql`. Load it with `npx supabase db push --include-seed`, or
-paste it into the SQL Editor.
+It writes `supabase/seed/places.sql`. Load it with
+`npx supabase db push --remote --include-seed`, or paste it into the SQL Editor. Places an admin has
+already checked are left as they are.
 
-Imported places are live straight away but marked **not checked**. They show up in **Admin →
+New places are live straight away but marked **not checked**. They show up in **Admin →
 Check**, where you can confirm the pin, fix it, write a description, or remove the place.
 
 OpenStreetMap data requires a credit line. The app shows it under **Settings → About**.

@@ -23,8 +23,7 @@ Until then it runs in **demo mode**, with sample data that stays on the phone. I
 account is an admin, so you can try the review screens.
 
 - Database tables, security rules and functions: `supabase/migrations/`
-- Starter spots: `supabase/seed.sql`
-- Island-wide places: `npm run import:places`, which writes `supabase/seed/places.sql`
+- Places: `supabase/seed/places.sql`, made by `npm run import:places` from the hand-picked list in `scripts/places/`
 
 ## Setup
 
@@ -78,7 +77,7 @@ In development builds, each spot's card has a **"Simulate being here (dev)"** bu
 | `npm run typecheck` | Run the TypeScript checks |
 | `npm run lint` | Run the linter |
 | `npm run db:test` | Test the database rules against a local PostgreSQL (see the setup guide) |
-| `npm run import:places` | Download the places of Mauritius into `supabase/seed/places.sql` |
+| `npm run import:places` | Look up the positions of the places in `scripts/places/` and write `supabase/seed/places.sql` |
 
 ## Project layout
 

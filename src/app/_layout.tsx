@@ -60,6 +60,10 @@ function RootStack() {
           <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="submit-spot" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="suggest-restaurant" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="places" />
+          <Stack.Screen name="challenges" />
+          <Stack.Screen name="challenge/[id]" />
+          <Stack.Screen name="new-challenge" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="admin" />
           <Stack.Screen name="edit-spot" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="my-spots" />

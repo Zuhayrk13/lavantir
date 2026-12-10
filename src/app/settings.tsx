@@ -214,7 +214,7 @@ export default function SettingsScreen() {
         <Section title="About">
           <Row icon="information-circle-outline" title="Laventir" subtitle={`Version ${Constants.expoConfig?.version ?? '1.0.0'} · "adventure" in Kreol`} />
           <Row icon="image-outline" title="Spot photos" subtitle="Aerial imagery © Mapbox © Maxar" />
-          <Row icon="location-outline" title="Places" subtitle="Wikidata and © OpenStreetMap contributors" />
+          <Row icon="location-outline" title="Places" subtitle="© OpenStreetMap contributors" />
           {isDemoMode() ? (
             <Row icon="cloud-offline-outline" title="Demo mode" subtitle="Not connected to the online database. Everything stays on this phone." last />
           ) : (

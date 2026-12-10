@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLeaderboard, useSession, useUserList } from '@/data/hooks';
+import { useChallengeStore } from '@/data/session';
 import type { LeaderboardEntry } from '@/data/types';
+import { ChallengesEntry } from '@/features/challenges/ChallengesEntry';
 import { Podium } from '@/features/leaderboard/Podium';
 import { userHref } from '@/lib/routes';
 import { Avatar, Card, ScreenHeader, Segmented, Text, useTheme } from '@/ui';
@@ -31,6 +33,8 @@ export default function LeaderboardScreen() {
     () => (scope === 'everyone' ? all : rerank(all.filter((e) => following.ids.has(e.user.id) || e.user.id === me?.id))),
     [scope, all, following.ids, me?.id],
   );
+  // Invitations can arrive at any time: look again whenever this tab opens.
+  useFocusEffect(useCallback(() => useChallengeStore.getState().bump(), []));
   const myEntry = all.find((e) => e.user.id === me?.id);
 
   return (
@@ -54,7 +58,12 @@ export default function LeaderboardScreen() {
         keyExtractor={(e) => e.user.id}
         refreshing={loading}
         onRefresh={refresh}
-        ListHeaderComponent={<Podium entries={entries} myId={me?.id} />}
+        ListHeaderComponent={
+          <>
+            <ChallengesEntry />
+            <Podium entries={entries} myId={me?.id} />
+          </>
+        }
         ListFooterComponent={
           scope === 'following' && entries.length <= 1 ? (
             <Card style={{ margin: 16, gap: 6 }}>

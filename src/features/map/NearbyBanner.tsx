@@ -15,8 +15,19 @@ import Animated, {
 import type { Spot } from '@/data/types';
 import { palette, Text } from '@/ui';
 
-/** Shown when you are standing at a spot you have not unlocked yet. */
-export function NearbyBanner({ spot, top, onUnlock }: { spot: Spot; top: number; onUnlock(): void }) {
+/** Shown when you are standing at a spot you can unlock, or that still counts for a challenge. */
+export function NearbyBanner({
+  spot,
+  top,
+  checkIn = false,
+  onUnlock,
+}: {
+  spot: Spot;
+  top: number;
+  /** Already discovered: the visit only counts for a challenge. */
+  checkIn?: boolean;
+  onUnlock(): void;
+}) {
   const pulse = useSharedValue(1);
   useEffect(() => {
     pulse.value = withRepeat(withSequence(withTiming(1.04, { duration: 700 }), withTiming(1, { duration: 700 })), -1);
@@ -26,14 +37,14 @@ export function NearbyBanner({ spot, top, onUnlock }: { spot: Spot; top: number;
   return (
     <Animated.View entering={FadeInUp.springify().damping(16)} exiting={FadeOutUp.duration(200)} style={[styles.wrap, { top }]}>
       <Animated.View style={style}>
-        <Pressable onPress={onUnlock} accessibilityRole="button" accessibilityLabel={`Unlock ${spot.name}`}>
+        <Pressable onPress={onUnlock} accessibilityRole="button" accessibilityLabel={`${checkIn ? 'Check in at' : 'Unlock'} ${spot.name}`}>
           <LinearGradient colors={[palette.lagoon, palette.lagoonDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
             <View style={styles.icon}>
               <Ionicons name="sparkles" size={20} color={palette.white} />
             </View>
             <View style={{ flex: 1 }}>
               <Text variant="label" style={{ color: 'rgba(255,255,255,0.85)', fontSize: 10, lineHeight: 12 }}>
-                You are here
+                {checkIn ? 'Counts for your challenge' : 'You are here'}
               </Text>
               <Text variant="heading" numberOfLines={1} style={{ color: palette.white, fontSize: 16 }}>
                 {spot.name}
@@ -41,7 +52,7 @@ export function NearbyBanner({ spot, top, onUnlock }: { spot: Spot; top: number;
             </View>
             <View style={styles.cta}>
               <Text variant="caption" style={{ color: palette.lagoonDeep, fontFamily: 'PlusJakartaSans_700Bold' }}>
-                Unlock
+                {checkIn ? 'Check in' : 'Unlock'}
               </Text>
             </View>
           </LinearGradient>

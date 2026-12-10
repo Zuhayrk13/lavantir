@@ -2,6 +2,7 @@ import { AuthError, type AdminReport, type ReportReason, type Repositories } fro
 import type { Discovery, FeedPost, LeaderboardEntry, Restaurant, Spot, User, UserStats } from '@/data/types';
 import { distanceMeters } from '@/lib/geo';
 
+import { createMockChallenges } from './mockChallenges';
 import { SEED_FEED } from './seed/feed';
 import { SEED_RESTAURANTS } from './seed/restaurants';
 import { CATEGORY_GRADIENTS, SEED_SPOTS } from './seed/spots';
@@ -63,7 +64,16 @@ export function createMockRepositories(): Repositories {
     await writeJson('submitted-spots', all.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   };
 
+  const findUser = async (id: string) =>
+    SEED_USERS.find((u) => u.id === id) ?? (await accounts()).find((a) => a.user.id === id)?.user ?? null;
+  const challenges = createMockChallenges({
+    findUser,
+    friendIds: async (userId) => asArray<string>(await readJson(`list:following:${userId}`, [])),
+    spotIds: async () => (await allSpots()).filter((s) => (s.status ?? 'approved') === 'approved').map((s) => s.id),
+  });
+
   return {
+    challenges: challenges.repository,
     spots: {
       list: visibleSpots,
       get: async (id) => (await allSpots()).find((s) => s.id === id) ?? null,
@@ -144,9 +154,7 @@ export function createMockRepositories(): Repositories {
       },
     },
     users: {
-      async get(id) {
-        return SEED_USERS.find((u) => u.id === id) ?? (await accounts()).find((a) => a.user.id === id)?.user ?? null;
-      },
+      get: findUser,
       async stats(id): Promise<UserStats> {
         const seedSpots = SEED_USER_DISCOVERIES[id];
         const discoveredSpotIds = seedSpots ?? (await discoveries()).filter((d) => d.userId === id).map((d) => d.spotId);
@@ -163,6 +171,7 @@ export function createMockRepositories(): Repositories {
     discoveries: {
       listForUser: async (userId) => (await discoveries()).filter((d) => d.userId === userId),
       async discover(userId, spotId) {
+        await challenges.recordVisit(userId, spotId);
         const all = await discoveries();
         const existing = all.find((d) => d.userId === userId && d.spotId === spotId);
         if (existing) return existing;

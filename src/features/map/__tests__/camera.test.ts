@@ -1,5 +1,5 @@
 import { SEED_SPOTS } from '@/data/mock/seed/spots';
-import { cameraForSpot, ISLAND_OVERVIEW, MIN_ZOOM, previewCameraForSpot } from '@/features/map/camera';
+import { cameraForBounds, cameraForSpot, ISLAND_OVERVIEW, MIN_ZOOM, previewCameraForSpot, tourStops } from '@/features/map/camera';
 import { lightPresetFor, mauritiusHour } from '@/features/map/mapStyles';
 
 test('flies to a spot steep and close', () => {
@@ -38,4 +38,19 @@ test('live lighting follows Mauritius time (UTC+4)', () => {
   expect(lightPresetFor('auto', new Date(Date.UTC(2026, 0, 1, 18, 0)))).toBe('night');
   expect(lightPresetFor('night', new Date(Date.UTC(2026, 0, 1, 8, 0)))).toBe('night');
   expect(mauritiusHour(new Date(Date.UTC(2026, 0, 1, 22, 30)))).toBeCloseTo(2.5);
+});
+
+test('a smaller area is shown closer, within limits', () => {
+  const big = cameraForBounds({ sw: [57.3, -20.5], ne: [57.8, -20] });
+  const small = cameraForBounds({ sw: [57.4, -20.4], ne: [57.5, -20.3] });
+  expect(small.zoomLevel).toBeGreaterThan(big.zoomLevel);
+  expect(small.centerCoordinate[0]).toBeCloseTo(57.45);
+  expect(cameraForBounds({ sw: [57.4, -20.4], ne: [57.4, -20.4] }).zoomLevel).toBeLessThanOrEqual(14);
+});
+
+test('the tour visits different places and never more than asked', () => {
+  const stops = tourStops(SEED_SPOTS, 6);
+  expect(new Set(stops.map((s) => s.id)).size).toBe(6);
+  expect(tourStops(SEED_SPOTS, 99)).toHaveLength(SEED_SPOTS.length);
+  expect(tourStops([], 6)).toEqual([]);
 });

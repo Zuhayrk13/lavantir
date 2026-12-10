@@ -66,11 +66,59 @@ function ControlButton({
   );
 }
 
+function FilterChip({
+  icon,
+  label,
+  active,
+  clear,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  active: boolean;
+  /** Show a cross: tapping removes this filter. */
+  clear?: boolean;
+  onPress(): void;
+}) {
+  const theme = useTheme();
+  const color = active ? theme.colors.onPrimary : theme.colors.text;
+  return (
+    <Pressable
+      onPress={() => {
+        haptics.select();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}>
+      <BlurView
+        intensity={80}
+        tint={theme.dark ? 'dark' : 'light'}
+        style={[
+          styles.chip,
+          { borderColor: theme.colors.border },
+          active && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+        ]}>
+        <Ionicons name={icon} size={14} color={color} />
+        <Text variant="caption" style={{ color }}>
+          {label}
+        </Text>
+        {clear ? <Ionicons name="close" size={14} color={color} /> : null}
+      </BlurView>
+    </Pressable>
+  );
+}
+
 export function MapOverlay({
   spots,
   discoveredCount,
   filter,
   onFilter,
+  freeOnly,
+  onFreeOnly,
+  area,
+  onClearArea,
+  resultCount,
   onPickSpot,
   onRecenter,
   onLocate,
@@ -87,6 +135,14 @@ export function MapOverlay({
   discoveredCount: number;
   filter: MapFilter;
   onFilter(f: MapFilter): void;
+  /** Combines with the other filters. */
+  freeOnly: boolean;
+  onFreeOnly(on: boolean): void;
+  /** The district or challenge the map is limited to. */
+  area: { name: string; icon: IconName } | null;
+  onClearArea(): void;
+  /** Places left after filtering. */
+  resultCount: number;
   onPickSpot(spot: Spot): void;
   onRecenter(): void;
   onLocate(): void;
@@ -112,6 +168,8 @@ export function MapOverlay({
           s.region.toLowerCase().includes(q) ||
           CATEGORY_LABEL[s.category].toLowerCase().includes(q),
       )
+      // Places called what you typed come before places that only share the district or type.
+      .sort((a, b) => Number(b.name.toLowerCase().includes(q)) - Number(a.name.toLowerCase().includes(q)))
       .slice(0, 6);
   }, [query, spots]);
   const tint = theme.dark ? 'dark' : 'light';
@@ -135,12 +193,17 @@ export function MapOverlay({
             </Pressable>
           ) : null}
         </BlurView>
-        <BlurView intensity={80} tint={tint} style={[styles.pill, { borderColor: theme.colors.border }]}>
-          <Ionicons name="compass" size={16} color={theme.colors.primary} />
-          <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
-            {discoveredCount}/{spots.length}
-          </Text>
-        </BlurView>
+        <Pressable
+          onPress={() => router.push('/places')}
+          accessibilityRole="button"
+          accessibilityLabel={`${discoveredCount} of ${spots.length} places discovered. See all places by district`}>
+          <BlurView intensity={80} tint={tint} style={[styles.pill, { borderColor: theme.colors.border }]}>
+            <Ionicons name="list" size={16} color={theme.colors.primary} />
+            <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
+              {discoveredCount}/{spots.length}
+            </Text>
+          </BlurView>
+        </Pressable>
       </View>
 
       {matches.length > 0 ? (
@@ -175,35 +238,29 @@ export function MapOverlay({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: 10 }}
           style={{ flexGrow: 0 }}>
+          {area ? <FilterChip icon={area.icon} label={area.name} active clear onPress={onClearArea} /> : null}
+          <FilterChip icon="happy-outline" label="Free entry" active={freeOnly} clear={freeOnly} onPress={() => onFreeOnly(!freeOnly)} />
           {FILTERS.map((f) => {
             const active = f.key === filter;
             return (
-              <Pressable
+              <FilterChip
                 key={f.key}
-                onPress={() => {
-                  haptics.select();
-                  onFilter(active && f.key !== 'all' ? 'all' : f.key);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}>
-                <BlurView
-                  intensity={80}
-                  tint={tint}
-                  style={[
-                    styles.chip,
-                    { borderColor: theme.colors.border },
-                    active && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-                  ]}>
-                  <Ionicons name={f.icon} size={14} color={active ? theme.colors.onPrimary : theme.colors.text} />
-                  <Text variant="caption" style={{ color: active ? theme.colors.onPrimary : theme.colors.text }}>
-                    {f.label}
-                  </Text>
-                </BlurView>
-              </Pressable>
+                icon={f.icon}
+                label={f.label}
+                active={active}
+                onPress={() => onFilter(active && f.key !== 'all' ? 'all' : f.key)}
+              />
             );
           })}
         </ScrollView>
       )}
+      {resultCount === 0 && spots.length > 0 && !query ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 10, alignItems: 'flex-start' }}>
+          <BlurView intensity={90} tint={tint} style={[styles.chip, { borderColor: theme.colors.border }]}>
+            <Text variant="caption">No places match these filters</Text>
+          </BlurView>
+        </View>
+      ) : null}
 
       <View style={{ flex: 1 }} pointerEvents="none" />
       {showControls ? (

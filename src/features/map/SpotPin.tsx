@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -16,25 +15,27 @@ import type { Spot } from '@/data/types';
 import { CATEGORY_ICONS, palette, Text } from '@/ui';
 
 const SIZE = 40;
-/** Top padding + circle + tail (8 px, overlapping the circle by 2) = the pin tip. */
-const PIN_HEIGHT = SIZE * 0.1 + SIZE + 6;
-const LABEL_SLOT = { width: 170, height: 26 };
-/** Where the pin tip sits inside the marker, for MarkerView's `anchor`. */
-export const PIN_ANCHOR = { x: 0.5, y: PIN_HEIGHT / (PIN_HEIGHT + LABEL_SLOT.height) };
+const TOP = 8;
+const GROUP = 46;
+/**
+ * The whole marker is tappable, so it must not be bigger than the space grouping guarantees between
+ * pins (GROUP_PX in cluster.ts). Otherwise a tap on one place opens its neighbour.
+ */
+const MARKER_WIDTH = 56;
+/** The pin tip is at the bottom of the marker. */
+export const PIN_ANCHOR = { x: 0.5, y: 1 };
+export const LABEL_ANCHOR = { x: 0.5, y: 0 };
 
 export function SpotPin({
   spot,
   discovered,
   selected,
-  dimmed,
   pending = false,
   onPress,
 }: {
   spot: Spot;
   discovered: boolean;
   selected: boolean;
-  /** Not matching the current filter. */
-  dimmed?: boolean;
   /** Submitted by you and waiting for an admin. */
   pending?: boolean;
   onPress(): void;
@@ -43,17 +44,17 @@ export function SpotPin({
   const glow = useSharedValue(0);
 
   useEffect(() => {
-    scale.value = withSpring(selected ? 1.3 : dimmed ? 0.7 : 1, { damping: 12, stiffness: 180 });
-  }, [selected, dimmed, scale]);
+    scale.set(withSpring(selected ? 1.15 : 1, { damping: 12, stiffness: 180 }));
+  }, [selected, scale]);
 
   useEffect(() => {
-    glow.value = discovered || selected ? withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }), -1) : 0;
-  }, [discovered, selected, glow]);
+    glow.set(selected ? withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }), -1) : 0);
+  }, [selected, glow]);
 
   const body = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const halo = useAnimatedStyle(() => ({
     opacity: 0.5 * (1 - glow.value),
-    transform: [{ scale: 1 + glow.value * 0.9 }],
+    transform: [{ scale: 1 + glow.value * 0.6 }],
   }));
 
   const color = discovered ? spot.gradient[0] : palette.white;
@@ -62,12 +63,11 @@ export function SpotPin({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={10}
-      style={{ opacity: dimmed ? 0.45 : pending ? 0.8 : 1, alignItems: 'center' }}
+      style={{ opacity: pending ? 0.8 : 1 }}
       accessibilityRole="button"
       accessibilityLabel={`${spot.name}${pending ? ', waiting for approval' : discovered ? ', discovered' : ', not discovered yet'}`}>
       <Animated.View style={[styles.wrap, body]}>
-        {discovered || selected ? (
+        {selected ? (
           <Animated.View style={[styles.halo, { backgroundColor: discovered ? color : palette.lagoon }, halo]} />
         ) : null}
         <View
@@ -88,23 +88,55 @@ export function SpotPin({
         </View>
         <View style={[styles.tail, { borderTopColor: discovered ? color : palette.white }]} />
       </Animated.View>
-      {/* Fixed-size slot so the marker never changes size (keeps the map anchor on the pin tip). */}
-      <View style={styles.labelSlot} pointerEvents="none">
-        {selected ? (
-          <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} style={styles.label}>
-            <Text variant="caption" numberOfLines={1} style={{ color: palette.n900, fontSize: 12, lineHeight: 15 }}>
-              {spot.name}
-            </Text>
-          </Animated.View>
-        ) : null}
-      </View>
     </Pressable>
   );
 }
 
+/** Name of the selected place. A marker of its own, so it never catches taps meant for other pins. */
+export function SpotLabel({ name }: { name: string }) {
+  return (
+    <Animated.View entering={FadeIn.duration(200)} style={styles.label}>
+      <Text variant="caption" numberOfLines={1} style={{ color: palette.n900, fontSize: 12, lineHeight: 15 }}>
+        {name}
+      </Text>
+    </Animated.View>
+  );
+}
+
+/** Several places close together. Tapping it zooms in until they separate. */
+export function GroupPin({ count, found, onPress }: { count: number; found: number; onPress(): void }) {
+  const done = found === count;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${count} places here, ${found} discovered. Zoom in`}
+      style={({ pressed }) => [
+        styles.group,
+        {
+          backgroundColor: done ? palette.lagoon : palette.white,
+          borderColor: done ? palette.white : found > 0 ? palette.lagoon : 'rgba(0,0,0,0.12)',
+          transform: [{ scale: pressed ? 0.92 : 1 }],
+        },
+      ]}>
+      <Text variant="heading" style={{ color: done ? palette.white : palette.n900, fontSize: 16, lineHeight: 20 }}>
+        {count}
+      </Text>
+    </Pressable>
+  );
+}
+
+const shadow = {
+  shadowColor: '#000',
+  shadowOpacity: 0.28,
+  shadowRadius: 6,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 5,
+} as const;
+
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', width: SIZE * 2, height: PIN_HEIGHT, justifyContent: 'flex-start', paddingTop: SIZE * 0.1 },
-  halo: { position: 'absolute', top: SIZE * 0.1, width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
+  wrap: { alignItems: 'center', width: MARKER_WIDTH, paddingTop: TOP, transformOrigin: 'bottom' },
+  halo: { position: 'absolute', top: TOP, width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
   pin: {
     width: SIZE,
     height: SIZE,
@@ -112,11 +144,16 @@ const styles = StyleSheet.create({
     borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.28,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 5,
+    ...shadow,
+  },
+  group: {
+    width: GROUP,
+    height: GROUP,
+    borderRadius: GROUP / 2,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow,
   },
   lock: {
     position: 'absolute',
@@ -141,17 +178,13 @@ const styles = StyleSheet.create({
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
   },
-  labelSlot: { width: LABEL_SLOT.width, height: LABEL_SLOT.height, alignItems: 'center', justifyContent: 'center' },
   label: {
-    maxWidth: LABEL_SLOT.width,
+    maxWidth: 190,
+    marginTop: 4,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.95)',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
 });

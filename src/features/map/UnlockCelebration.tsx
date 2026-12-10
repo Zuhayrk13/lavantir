@@ -15,6 +15,7 @@ export function UnlockCelebration({
   discovered,
   total,
   newBadges = [],
+  district,
   onDone,
 }: {
   spot: Spot;
@@ -22,15 +23,18 @@ export function UnlockCelebration({
   total: number;
   /** Badges this discovery just earned. */
   newBadges?: Badge[];
+  /** The district this discovery finished. */
+  district?: string;
   onDone(): void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
+  const long = newBadges.length > 0 || !!district;
   useEffect(() => {
-    const t = setTimeout(onDone, newBadges.length ? 4200 : 3000);
+    const t = setTimeout(onDone, long ? 4600 : 3000);
     return () => clearTimeout(t);
-  }, [spot.id, onDone, newBadges.length]);
+  }, [spot.id, onDone, long]);
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 72, alignItems: 'center' }]}>
@@ -57,6 +61,16 @@ export function UnlockCelebration({
             </View>
           </BlurView>
         </Pressable>
+        {district ? (
+          <Animated.View entering={FadeIn.delay(500).springify()}>
+            <BlurView intensity={90} tint={theme.dark ? 'dark' : 'light'} style={[styles.badgeCard, { borderColor: theme.colors.primary }]}>
+              <View style={[styles.medal, { backgroundColor: theme.colors.primary }]}>
+                <Ionicons name="map" size={16} color={theme.colors.onPrimary} />
+              </View>
+              <Text variant="caption">{district} is 100% complete</Text>
+            </BlurView>
+          </Animated.View>
+        ) : null}
         {newBadges.map((b, i) => (
           <Animated.View key={b.id} entering={FadeIn.delay(700 + i * 300).springify()}>
             <BlurView intensity={90} tint={theme.dark ? 'dark' : 'light'} style={[styles.badgeCard, { borderColor: b.color }]}>

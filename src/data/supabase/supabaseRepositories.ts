@@ -10,20 +10,24 @@ import { getSupabase } from './client';
 import type { SupabaseConfig } from './config';
 import {
   authErrorFrom,
+  challengeFromRow,
   friendlyError,
   postFromFeedRow,
   reportFromRow,
   restaurantFromRow,
   spotFromRow,
   SPOT_COLUMNS,
+  standingFromRow,
   userFromProfile,
   userFromSummary,
   type AdminReportRow,
   type Bucket,
+  type ChallengeRow,
   type FeedRow,
   type ProfileRow,
   type RestaurantRow,
   type SpotRow,
+  type StandingRow,
 } from './mappers';
 
 const PROFILE_COLUMNS = 'id, display_name, bio, avatar_path, avatar_color, is_admin';
@@ -383,13 +387,57 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         if (paths?.length) await db.storage.from('post-photos').remove(paths);
       },
       async updateSpot(spotId, patch) {
-        const { coordinate, ...rest } = patch;
+        const { coordinate, entryFee, feeNote, ...rest } = patch;
         const update: Record<string, unknown> = { ...rest };
+        if (entryFee) update.entry_fee = entryFee;
+        if (feeNote !== undefined) update.fee_note = feeNote;
         if (coordinate) {
           update.lng = coordinate[0];
           update.lat = coordinate[1];
         }
         must(await db.from('spots').update(update).eq('id', spotId));
+      },
+    },
+
+    challenges: {
+      async friends() {
+        const rows = must(await db.rpc('my_friends')) as Parameters<typeof userFromSummary>[1][];
+        return rows.map((r) => userFromSummary(base, r));
+      },
+      async mine() {
+        return (must(await db.rpc('my_challenges')) as ChallengeRow[]).map(challengeFromRow);
+      },
+      async standings(_userId, id) {
+        const rows = must(await db.rpc('challenge_standings', { p_challenge_id: id })) as StandingRow[];
+        return rows.map((r) => standingFromRow(base, r));
+      },
+      async create(_userId, input) {
+        return must(
+          await db.rpc('create_challenge', {
+            p_name: input.name,
+            p_goal: input.goal,
+            p_target: input.target ?? null,
+            p_starts_at: input.startsAt ?? null,
+            p_hours: input.hours,
+            p_spot_ids: input.spotIds,
+            p_invite: input.inviteIds,
+          }),
+        ) as string;
+      },
+      async invite(id, userIds) {
+        must(await db.rpc('invite_to_challenge', { p_challenge_id: id, p_user_ids: userIds }));
+      },
+      async join(_userId, code) {
+        return must(await db.rpc('join_challenge', { p_code: code })) as string;
+      },
+      async accept(_userId, id) {
+        must(await db.rpc('accept_challenge', { p_challenge_id: id }));
+      },
+      async leave(_userId, id) {
+        must(await db.rpc('leave_challenge', { p_challenge_id: id }));
+      },
+      async removeMember(id, userId) {
+        must(await db.rpc('remove_challenge_member', { p_challenge_id: id, p_user_id: userId }));
       },
     },
   };

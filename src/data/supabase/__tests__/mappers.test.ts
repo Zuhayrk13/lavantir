@@ -18,7 +18,7 @@ test('publicUrl builds the storage URL for a path', () => {
 test('a spot row becomes an app spot', () => {
   const spot = spotFromRow(BASE, {
     id: 's1', name: 'Secret Pool', region: 'Moka', category: 'waterfall', difficulty: 'moderate', description: 'Hidden.',
-    lng: 57.45, lat: -20.35, status: 'pending', rejection_reason: null, verified: false, created_by: 'u1',
+    entry_fee: 'paid', fee_note: 'Ticket.', lng: 57.45, lat: -20.35, status: 'pending', rejection_reason: null, verified: false, created_by: 'u1',
     spot_photos: [{ path: 'u1/2.jpg', position: 1 }, { path: 'u1/1.jpg', position: 0 }],
   });
   expect(spot).toMatchObject({

@@ -1,103 +1,97 @@
 /* Pure helpers for scripts/import-places.js (tested in __tests__/lib.test.ts). Plain Node, no dependencies. */
 
-const RULES = [
-  [/waterfall|cascade/i, 'waterfall'],
-  [/beach|plage/i, 'beach'],
-  [/viewpoint|lookout/i, 'viewpoint'],
-  [/volcano|crater/i, 'viewpoint'],
-  [/mountain|peak|hill|summit/i, 'hike'],
-  [/national park|nature reserve|protected area|botanical garden|garden|park|forest|lake|reservoir|cave|islet|island|wetland|marine/i, 'nature'],
-  [/temple|church|mosque|pagoda|shrine|museum|lighthouse|fort|castle|ruins|monument|memorial|archaeological|heritage|historic|kovil|mandir|cathedral|chapel/i, 'heritage'],
-];
+/** 'n123' / 'w123' / 'r123' → an Overpass query for exactly those objects. */
+function overpassQuery(osmIds) {
+  const pick = (letter) => osmIds.filter((id) => id[0] === letter).map((id) => id.slice(1)).join(',');
+  const parts = [['node', pick('n')], ['way', pick('w')], ['relation', pick('r')]]
+    .filter(([, ids]) => ids)
+    .map(([type, ids]) => `${type}(id:${ids});`);
+  return `[out:json][timeout:120];(${parts.join('')});out center tags;`;
+}
 
-/** Map a place's types (Wikidata labels or OSM tag values) to an app category, or null to skip it. */
-function categorize(types, name = '') {
-  for (const t of [...types, name]) {
-    for (const [re, cat] of RULES) if (re.test(t)) return cat;
+/** Outline of each district: a flat list of [lng, lat, lng, lat] segments (their order does not matter). */
+function districtOutlines(relations) {
+  return relations.map((r) => ({
+    name: r.tags.name.replace(/^Riviere/, 'Rivière'),
+    segments: r.members
+      .filter((m) => m.type === 'way' && m.geometry && (m.role === 'outer' || m.role === ''))
+      .flatMap((m) => m.geometry.slice(1).map((p, i) => [m.geometry[i].lon, m.geometry[i].lat, p.lon, p.lat])),
+  }));
+}
+
+function contains(segments, lng, lat) {
+  let inside = false;
+  for (const [x1, y1, x2, y2] of segments) {
+    if (y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) inside = !inside;
   }
-  if (types.some((t) => /attraction/i.test(t))) return 'nature';
-  return null;
+  return inside;
 }
 
-function difficultyFor(category) {
-  return category === 'hike' ? 'moderate' : 'easy';
-}
-
-/** Metres between two points (haversine). */
-function distanceM(lng1, lat1, lng2, lat2) {
-  const R = 6371000;
-  const rad = (d) => (d * Math.PI) / 180;
-  const dLat = rad(lat2 - lat1);
-  const dLng = rad(lng2 - lng1);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-}
-
-const STOP = new Set(['le', 'la', 'les', 'l', 'de', 'du', 'des', 'd', 'the', 'of', 'mountain', 'mont', 'beach', 'plage', 'falls', 'fall', 'waterfall']);
-function nameKey(name) {
-  return name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w && !STOP.has(w))
-    .join(' ');
-}
-
-/** Drop places that are the same name within 500 m of one already kept (earlier entries win). */
-function dedupe(places, radiusM = 500) {
-  const kept = [];
-  for (const p of places) {
-    const key = nameKey(p.name);
-    const dup = kept.some((k) => {
-      const kk = nameKey(k.name);
-      const sameName = kk === key || (kk && key && (kk.includes(key) || key.includes(kk)));
-      return sameName && distanceM(k.lng, k.lat, p.lng, p.lat) <= radiusM;
-    });
-    if (!dup) kept.push(p);
-  }
-  return kept;
-}
-
-// Approximate centres of the nine districts.
-const DISTRICTS = [
-  ['Port Louis', 57.502, -20.162],
-  ['Pamplemousses', 57.57, -20.07],
-  ['Rivière du Rempart', 57.67, -20.06],
-  ['Flacq', 57.71, -20.22],
-  ['Grand Port', 57.66, -20.39],
-  ['Savanne', 57.5, -20.47],
-  ['Plaines Wilhems', 57.49, -20.3],
-  ['Moka', 57.58, -20.23],
-  ['Black River', 57.37, -20.37],
-];
-
-function regionFor(lng, lat) {
-  let best = DISTRICTS[0];
+/** The district a point is in; islets outside every border get the closest one. */
+function districtFor(outlines, lng, lat) {
+  const hit = outlines.find((d) => contains(d.segments, lng, lat));
+  if (hit) return hit.name;
+  let best = null;
   let bestD = Infinity;
-  for (const d of DISTRICTS) {
-    const dist = distanceM(lng, lat, d[1], d[2]);
-    if (dist < bestD) {
-      bestD = dist;
-      best = d;
+  for (const d of outlines) {
+    for (const [x, y] of d.segments) {
+      const dist = (x - lng) ** 2 + (y - lat) ** 2;
+      if (dist < bestD) {
+        bestD = dist;
+        best = d.name;
+      }
     }
   }
-  return best[0];
+  return best;
 }
 
-function slugify(name, used) {
-  const base =
-    name
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 60) || 'place';
-  let id = base;
-  for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
-  used.add(id);
-  return id;
+/** Douglas-Peucker: drops points that are within `tolerance` degrees of a straight line. */
+function simplify(points, tolerance) {
+  if (points.length < 3) return points;
+  const [x1, y1] = points[0];
+  const [x2, y2] = points[points.length - 1];
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  let far = 0;
+  let farD = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i];
+    const d = len ? Math.abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1)) / len : Math.hypot(x - x1, y - y1);
+    if (d > farD) {
+      farD = d;
+      far = i;
+    }
+  }
+  if (farD <= tolerance) return [points[0], points[points.length - 1]];
+  return [...simplify(points.slice(0, far + 1), tolerance).slice(0, -1), ...simplify(points.slice(far), tolerance)];
+}
+
+/**
+ * Small outlines of the districts for the app. Each border is simplified once and shared by both
+ * neighbours, so districts still fit together without gaps.
+ */
+function districtShapes(relations, tolerance = 0.0006) {
+  const round = (v) => Math.round(v * 1e5) / 1e5;
+  const key = (p) => p.join(',');
+  return relations
+    .map((r) => {
+      const lines = r.members
+        .filter((m) => m.type === 'way' && m.geometry && (m.role === 'outer' || m.role === ''))
+        .map((m) => simplify(m.geometry.map((p) => [round(p.lon), round(p.lat)]), tolerance));
+      const rings = [];
+      while (lines.length) {
+        let ring = lines.pop();
+        while (key(ring[0]) !== key(ring[ring.length - 1])) {
+          const end = key(ring[ring.length - 1]);
+          const i = lines.findIndex((l) => key(l[0]) === end || key(l[l.length - 1]) === end);
+          if (i < 0) throw new Error(`The border of ${r.tags.name} is not closed in OpenStreetMap.`);
+          const [next] = lines.splice(i, 1);
+          ring = ring.concat((key(next[0]) === end ? next : [...next].reverse()).slice(1));
+        }
+        if (ring.length >= 4) rings.push(ring);
+      }
+      return { name: r.tags.name.replace(/^Riviere/, 'Rivière'), rings };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -105,18 +99,24 @@ const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 function toSql(places) {
   const rows = places.map(
     (p) =>
-      `  (${q(p.id)}, ${q(p.name)}, ${q(p.region)}, ${q(p.category)}, ${q(p.difficulty)}, ${p.lng.toFixed(6)}, ${p.lat.toFixed(6)})`,
+      `  (${[p.id, p.name, p.region, p.category, p.difficulty, p.description, p.fee, p.feeNote].map(q).join(', ')}, ${p.lng.toFixed(6)}, ${p.lat.toFixed(6)})`,
   );
-  return `-- Places of Mauritius, generated by scripts/import-places.js on ${new Date().toISOString().slice(0, 10)}.
--- Sources: Wikidata (CC0) and OpenStreetMap (© OpenStreetMap contributors, ODbL).
--- Imported places are approved but NOT verified: check them in the app's admin screen.
-insert into public.spots (id, name, region, category, difficulty, lng, lat, status, verified, source)
-select id, name, region, category, difficulty, lng, lat, 'approved', false, 'seed'
+  return `-- Places of Mauritius, generated by scripts/import-places.js. Do not edit by hand: change
+-- scripts/places/catalog.js and run \`npm run import:places\`.
+-- Positions and district borders: © OpenStreetMap contributors (ODbL).
+-- Running this again updates the places, except the ones an admin has already checked.
+insert into public.spots as s (id, name, region, category, difficulty, description, entry_fee, fee_note, lng, lat, status, verified, source)
+select id, name, region, category, difficulty, description, entry_fee, fee_note, lng, lat, 'approved', false, 'seed'
 from (values
 ${rows.join(',\n')}
-) as v (id, name, region, category, difficulty, lng, lat)
-on conflict (id) do nothing;
+) as v (id, name, region, category, difficulty, description, entry_fee, fee_note, lng, lat)
+on conflict (id) do update set
+  name = excluded.name, region = excluded.region, category = excluded.category,
+  difficulty = excluded.difficulty, description = excluded.description,
+  entry_fee = excluded.entry_fee, fee_note = excluded.fee_note,
+  lng = excluded.lng, lat = excluded.lat
+where s.source = 'seed' and not s.verified;
 `;
 }
 
-module.exports = { categorize, difficultyFor, distanceM, dedupe, regionFor, slugify, toSql, nameKey };
+module.exports = { overpassQuery, districtOutlines, districtFor, districtShapes, simplify, toSql };

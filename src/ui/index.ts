@@ -1,9 +1,12 @@
 export { Avatar, initials } from './Avatar';
+export { BackHeader } from './BackHeader';
 export { Button } from './Button';
 export { Card } from './Card';
 export { Chip } from './Chip';
 export { Confetti } from './Confetti';
 export { CATEGORY_ICONS, GradientImage } from './GradientImage';
+export { ProgressBar } from './ProgressBar';
+export { SelectChip } from './SelectChip';
 export { ScreenHeader } from './ScreenHeader';
 export { OptionsSheet, type SheetOption } from './OptionsSheet';
 export { Segmented } from './Segmented';

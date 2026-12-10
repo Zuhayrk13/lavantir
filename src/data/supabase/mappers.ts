@@ -1,6 +1,18 @@
 import { CATEGORY_GRADIENTS } from '@/data/mock/seed/spots';
 import { AuthError, type AdminReport, type ReportReason } from '@/data/repositories';
-import type { Difficulty, FeedPost, Restaurant, ReviewStatus, Spot, SpotCategory, User } from '@/data/types';
+import type {
+  Challenge,
+  ChallengeGoal,
+  ChallengeStanding,
+  Difficulty,
+  EntryFee,
+  FeedPost,
+  Restaurant,
+  ReviewStatus,
+  Spot,
+  SpotCategory,
+  User,
+} from '@/data/types';
 
 export type Bucket = 'avatars' | 'spot-photos' | 'post-photos';
 
@@ -53,6 +65,8 @@ export type SpotRow = {
   category: SpotCategory;
   difficulty: Difficulty;
   description: string;
+  entry_fee: EntryFee;
+  fee_note: string;
   lng: number;
   lat: number;
   status: ReviewStatus;
@@ -63,7 +77,7 @@ export type SpotRow = {
 };
 
 export const SPOT_COLUMNS =
-  'id, name, region, category, difficulty, description, lng, lat, status, rejection_reason, verified, created_by, spot_photos(path, position)';
+  'id, name, region, category, difficulty, description, entry_fee, fee_note, lng, lat, status, rejection_reason, verified, created_by, spot_photos(path, position)';
 
 export function spotFromRow(baseUrl: string, row: SpotRow): Spot {
   const photos = [...(row.spot_photos ?? [])].sort((a, b) => a.position - b.position);
@@ -76,6 +90,8 @@ export function spotFromRow(baseUrl: string, row: SpotRow): Spot {
     coordinate: [row.lng, row.lat],
     difficulty: row.difficulty,
     gradient: CATEGORY_GRADIENTS[row.category] ?? CATEGORY_GRADIENTS.nature,
+    entryFee: row.entry_fee,
+    feeNote: row.fee_note || undefined,
     status: row.status,
     rejectionReason: row.rejection_reason ?? undefined,
     verified: row.verified,
@@ -178,6 +194,57 @@ export function reportFromRow(baseUrl: string, row: AdminReportRow): AdminReport
   };
 }
 
+export type ChallengeRow = {
+  id: string;
+  name: string;
+  goal: ChallengeGoal;
+  target: number | null;
+  code: string;
+  starts_at: string;
+  ends_at: string;
+  creator_id: string;
+  creator_name: string;
+  my_status: 'invited' | 'joined';
+  joined_count: number;
+  spot_ids: string[] | null;
+  visited_ids: string[];
+};
+
+export function challengeFromRow(row: ChallengeRow): Challenge {
+  return {
+    id: row.id,
+    name: row.name,
+    goal: row.goal,
+    target: row.target ?? undefined,
+    code: row.code,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    creatorId: row.creator_id,
+    creatorName: row.creator_name,
+    myStatus: row.my_status,
+    joinedCount: row.joined_count,
+    spotIds: row.spot_ids,
+    visitedIds: row.visited_ids,
+  };
+}
+
+export type StandingRow = Parameters<typeof userFromSummary>[1] & {
+  status: 'invited' | 'joined';
+  visited: number;
+  finished_at: string | null;
+  rank: number;
+};
+
+export function standingFromRow(baseUrl: string, row: StandingRow): ChallengeStanding {
+  return {
+    user: userFromSummary(baseUrl, row),
+    status: row.status,
+    visited: row.visited,
+    finishedAt: row.finished_at ?? undefined,
+    rank: row.rank,
+  };
+}
+
 type ErrorLike = { message?: string; code?: string; status?: number; name?: string };
 
 export function authErrorFrom(error: ErrorLike): AuthError {
@@ -201,6 +268,13 @@ const FRIENDLY: [RegExp, string][] = [
   [/1 to 3 photos/, 'Add between 1 and 3 photos.'],
   [/1 to 4 photos/, 'Add between 1 and 4 photos.'],
   [/rejection needs a reason/, 'Add a reason so the person knows why.'],
+  [/challenge_not_found/, 'No challenge found. Check the code, or ask your friend to invite you again.'],
+  [/challenge_over/, 'This challenge has already finished.'],
+  [/challenge_full/, 'This challenge is full (20 people).'],
+  [/not_friends/, 'You can only invite people you follow or who follow you.'],
+  [/too_many_challenges/, 'You already have 10 challenges running. Finish or delete one first.'],
+  [/target_too_high/, 'The target is higher than the number of places allowed.'],
+  [/no_places/, 'Choose at least one place.'],
   [/admins only/, 'Only admins can do this.'],
   [/not_signed_in|JWT/i, 'Please log in again.'],
   [/network request failed|fetch failed/i, 'No internet connection. Please try again.'],

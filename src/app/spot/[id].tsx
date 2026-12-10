@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFeed, useMyDiscoveries, useRestaurants, useSession, useSpot, useSpotExplorers, useSpots, useUserList } from '@/data/hooks';
 import { RestaurantRow } from '@/features/map/RestaurantRow';
 import { useUserLocation } from '@/features/map/useUserLocation';
+import { FeeChip, FeeNotice } from '@/features/spot/FeeInfo';
 import { SpotActions } from '@/features/spot/SpotActions';
 import { SpotTile } from '@/features/spot/SpotTile';
 import { CATEGORY_SINGULAR, DIFFICULTY_LABEL, VISIT_TIME } from '@/lib/categories';
@@ -167,11 +168,14 @@ export default function SpotScreen() {
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             <Chip label={DIFFICULTY_LABEL[spot.difficulty]} tone="primary" />
             <Chip label={VISIT_TIME[spot.difficulty]} icon={<Ionicons name="time-outline" size={12} color={theme.colors.textMuted} />} />
+            <FeeChip spot={spot} />
             <Chip
               label={`${restaurants.length} local eats nearby`}
               icon={<Ionicons name="restaurant-outline" size={12} color={theme.colors.textMuted} />}
             />
           </View>
+
+          <FeeNotice spot={spot} />
 
           <View style={{ gap: 8 }}>
             <Text variant="label" color="textMuted">

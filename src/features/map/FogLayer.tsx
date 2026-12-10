@@ -1,8 +1,7 @@
 import Mapbox from '@rnmapbox/maps';
 import { useMemo } from 'react';
 
-import type { LngLat } from '@/data/types';
-import { buildFogPolygon, buildWorldMask } from '@/lib/geo';
+import { buildFogPolygon, buildWorldMask, withGrowing, type Area, type FogHole } from '@/lib/geo';
 
 const WORLD_MASK = buildWorldMask();
 
@@ -24,15 +23,19 @@ export function WorldMask({ color }: { color: string }) {
  * under labels and 3D buildings, so the map stays fully readable, just muted.
  */
 export function FogLayer({
-  holes,
+  revealed,
+  growing,
   color,
   opacity,
 }: {
-  holes: { center: LngLat; radiusM: number }[];
+  /** Everything already uncovered. */
+  revealed: Area | null;
+  /** The circle of the place being unlocked right now. */
+  growing: FogHole | null;
   color: string;
   opacity: number;
 }) {
-  const shape = useMemo(() => buildFogPolygon(holes), [holes]);
+  const shape = useMemo(() => buildFogPolygon(withGrowing(revealed, growing)), [revealed, growing]);
   return (
     <Mapbox.ShapeSource id="fog" shape={shape}>
       <Mapbox.FillLayer

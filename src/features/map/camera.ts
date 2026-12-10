@@ -1,4 +1,5 @@
 import type { LngLat, Spot } from '@/data/types';
+import { distanceMeters } from '@/lib/geo';
 
 export const ISLAND_OVERVIEW = {
   centerCoordinate: [57.57, -20.27] as LngLat,
@@ -58,4 +59,38 @@ export function previewCameraForSpot(spot: Spot) {
     heading: headingForSpot(spot),
     animationDuration: 1400 as const,
   };
+}
+
+/** Frames a box (a district, the places of a challenge) in the part of the screen the cards leave free. */
+export function cameraForBounds({ sw, ne }: { sw: LngLat; ne: LngLat }) {
+  const VIEW_PX = 300;
+  const span = Math.max(ne[0] - sw[0], ne[1] - sw[1], 0.02);
+  const zoom = Math.log2((VIEW_PX * 360) / (512 * span));
+  return {
+    centerCoordinate: [(sw[0] + ne[0]) / 2, (sw[1] + ne[1]) / 2] as LngLat,
+    zoomLevel: Math.max(MIN_ZOOM, Math.min(14, zoom)),
+    pitch: 35,
+    heading: 0,
+    animationDuration: 1600,
+  };
+}
+
+/** Up to `max` places spread over the island, ordered as a loop around it. */
+export function tourStops(spots: Spot[], max: number): Spot[] {
+  if (!spots.length) return [];
+  const picked = [spots[0]];
+  while (picked.length < Math.min(max, spots.length)) {
+    // The place furthest from everything picked so far.
+    let best: Spot | null = null;
+    let bestD = -1;
+    for (const s of spots) {
+      if (picked.includes(s)) continue;
+      const d = Math.min(...picked.map((p) => distanceMeters(p.coordinate, s.coordinate)));
+      if (d > bestD) [best, bestD] = [s, d];
+    }
+    picked.push(best!);
+  }
+  const [cx, cy] = ISLAND_OVERVIEW.centerCoordinate;
+  const angle = (s: Spot) => Math.atan2(s.coordinate[1] - cy, s.coordinate[0] - cx);
+  return picked.sort((a, b) => angle(b) - angle(a));
 }

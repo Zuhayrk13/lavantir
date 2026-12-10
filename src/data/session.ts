@@ -68,3 +68,14 @@ export const useAdminStore = create<AdminState>((set) => ({
   version: 0,
   bump: () => set((s) => ({ version: s.version + 1 })),
 }));
+
+type ChallengeState = {
+  /** Bumped when a challenge changes or a visit may have scored. */
+  version: number;
+  bump(): void;
+};
+
+export const useChallengeStore = create<ChallengeState>((set) => ({
+  version: 0,
+  bump: () => set((s) => ({ version: s.version + 1 })),
+}));

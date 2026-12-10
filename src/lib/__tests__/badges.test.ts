@@ -38,5 +38,6 @@ test('explorer level grows with discoveries', () => {
   expect(explorerLevel(0)).toMatchObject({ level: 1, next: 1 });
   expect(explorerLevel(1).level).toBe(2);
   expect(explorerLevel(7).title).toBe('Trailblazer');
-  expect(explorerLevel(15)).toMatchObject({ level: 6, next: null });
+  expect(explorerLevel(15)).toMatchObject({ level: 5, next: 25 });
+  expect(explorerLevel(100)).toMatchObject({ level: 8, next: null });
 });

@@ -1,15 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
 import type { LngLat, Spot } from '@/data/types';
-import { CATEGORY_SINGULAR, VISIT_TIME } from '@/lib/categories';
+import { FEE_ICON } from '@/features/spot/FeeInfo';
+import { CATEGORY_SINGULAR, FEE_LABEL, VISIT_TIME } from '@/lib/categories';
 import { distanceMeters, formatDistance } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
 import { CATEGORY_ICONS, SpotImage, Text, useTheme } from '@/ui';
-
-type ViewToken<T> = { item: T; isViewable: boolean };
 
 export type SpotCarouselHandle = { scrollTo(spotId: string): void };
 
@@ -23,50 +22,48 @@ export const SpotCarousel = forwardRef<
     discoveredIds: Set<string>;
     savedIds: Set<string>;
     userLocation: LngLat | null;
+    /** The card to start on. */
+    initialId?: string;
     bottom: number;
     onFocus(spot: Spot): void;
     onOpen(spot: Spot): void;
   }
->(function SpotCarousel({ spots, discoveredIds, savedIds, userLocation, bottom, onFocus, onOpen }, ref) {
+>(function SpotCarousel({ spots, discoveredIds, savedIds, userLocation, initialId, bottom, onFocus, onOpen }, ref) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const cardWidth = width - 72;
   const list = useRef<FlatList<Spot>>(null);
-  const programmatic = useRef(false);
-  const lastFocused = useRef<string | null>(null);
+  // Only a swipe by the user moves the map. Scrolling done by the app itself must not, or the
+  // camera ends up at a card that was merely passed on the way.
+  const swiping = useRef(false);
+  const [initialIndex] = useState(() => Math.max(0, spots.findIndex((s) => s.id === initialId)));
+  const focused = useRef(initialIndex);
 
   useImperativeHandle(ref, () => ({
     scrollTo(spotId) {
       const index = spots.findIndex((s) => s.id === spotId);
       if (index < 0) return;
-      programmatic.current = true;
-      lastFocused.current = spotId;
-      list.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
-      setTimeout(() => (programmatic.current = false), 700);
+      swiping.current = false;
+      const near = Math.abs(index - focused.current) < 4;
+      focused.current = index;
+      list.current?.scrollToOffset({ offset: index * (cardWidth + GAP), animated: near });
     },
   }));
 
-  const onFocusRef = useRef(onFocus);
-  useEffect(() => {
-    onFocusRef.current = onFocus;
-  }, [onFocus]);
-  const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: ViewToken<Spot>[] }) => {
-    const first = viewableItems.find((v) => v.isViewable)?.item;
-    if (!first) return;
-    // The first report after mounting is just the initial card, not a swipe: don't move the camera.
-    if (lastFocused.current === null) {
-      lastFocused.current = first.id;
-      return;
-    }
-    if (programmatic.current || first.id === lastFocused.current) return;
-    lastFocused.current = first.id;
+  const settle = (x: number) => {
+    if (!swiping.current) return;
+    swiping.current = false;
+    const index = Math.max(0, Math.min(spots.length - 1, Math.round(x / (cardWidth + GAP))));
+    if (index === focused.current) return;
+    focused.current = index;
     haptics.select();
-    onFocusRef.current(first);
-  });
+    onFocus(spots[index]);
+  };
 
   const renderItem = useCallback(
     ({ item }: { item: Spot }) => {
       const discovered = discoveredIds.has(item.id);
+      const fee = item.entryFee ?? 'unknown';
       const distance = userLocation ? formatDistance(distanceMeters(userLocation, item.coordinate)) : null;
       return (
         <Pressable
@@ -99,13 +96,19 @@ export const SpotCarousel = forwardRef<
               {distance ? ` · ${distance}` : ''} · {VISIT_TIME[item.difficulty]}
             </Text>
             <View style={styles.row}>
+              <Ionicons name={FEE_ICON[fee]} size={13} color={fee === 'paid' ? theme.colors.accent : theme.colors.textMuted} />
+              <Text
+                variant="caption"
+                style={{ color: fee === 'paid' ? theme.colors.accent : theme.colors.textMuted, fontSize: 12, marginRight: 6 }}>
+                {FEE_LABEL[fee]}
+              </Text>
               <Ionicons
                 name={discovered ? 'checkmark-circle' : 'lock-closed'}
                 size={13}
                 color={discovered ? theme.colors.primary : theme.colors.textMuted}
               />
               <Text variant="caption" style={{ color: discovered ? theme.colors.primary : theme.colors.textMuted, fontSize: 12 }}>
-                {discovered ? 'Discovered' : 'Visit to unlock'}
+                {discovered ? 'Discovered' : 'Locked'}
               </Text>
             </View>
           </View>
@@ -134,10 +137,10 @@ export const SpotCarousel = forwardRef<
         snapToInterval={cardWidth + GAP}
         decelerationRate="fast"
         contentContainerStyle={{ paddingHorizontal: (width - cardWidth) / 2, gap: GAP }}
-        onViewableItemsChanged={onViewable}
-        viewabilityConfig={{ itemVisiblePercentThreshold: 70 }}
+        initialScrollIndex={initialIndex}
+        onScrollBeginDrag={() => (swiping.current = true)}
+        onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.x)}
         getItemLayout={(_, index) => ({ length: cardWidth + GAP, offset: (cardWidth + GAP) * index, index })}
-        onScrollToIndexFailed={() => {}}
       />
     </Animated.View>
   );

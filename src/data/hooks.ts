@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useRepositories } from './DataProvider';
-import type { FeedQuery, NewRestaurantInput, NewSpotInput, ReportReason, Repositories, UserListName } from './repositories';
+import type { FeedQuery, NewChallenge, NewRestaurantInput, NewSpotInput, ReportReason, Repositories, UserListName } from './repositories';
 import type { FeedPost, LngLat } from './types';
-import { useAdminStore, useDiscoveryStore, useFeedStore, useListsStore, useSession } from './session';
+import { useAdminStore, useChallengeStore, useDiscoveryStore, useFeedStore, useListsStore, useSession } from './session';
 
 export { useRepositories } from './DataProvider';
 export { useSession } from './session';
 
 export type AsyncResult<T> = { data: T | undefined; loading: boolean; error: Error | null; refresh(): void };
 
-function useAsync<T>(load: (repos: Repositories) => Promise<T>, deps: unknown[]): AsyncResult<T> {
+/** `reload`: load again when this changes, while still showing the current data. */
+function useAsync<T>(load: (repos: Repositories) => Promise<T>, deps: unknown[], reload = 0): AsyncResult<T> {
   const repos = useRepositories();
   const [tick, setTick] = useState(0);
   // Results are tagged with the request they belong to, so data from a previous request is never shown.
@@ -31,7 +32,7 @@ function useAsync<T>(load: (repos: Repositories) => Promise<T>, deps: unknown[])
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repos, tick, key]);
+  }, [repos, tick, key, reload]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const current = state.key === key;
@@ -127,6 +128,7 @@ export function useMyDiscoveries() {
       if (!user) return;
       await repos.discoveries.discover(user.id, spotId, at);
       add(spotId);
+      useChallengeStore.getState().bump();
     },
     [repos, user, add],
   );
@@ -287,5 +289,43 @@ export function useAdminActions() {
     },
     updateSpot: (id: string, patch: Parameters<Repositories['admin']['updateSpot']>[1]) =>
       after(repos.admin.updateSpot(id, patch)),
+  };
+}
+
+export const useMyChallenges = () => {
+  const user = useSession((s) => s.user);
+  const version = useChallengeStore((s) => s.version);
+  return useAsync((r) => (user ? r.challenges.mine(user.id) : Promise.resolve([])), [user?.id], version);
+};
+
+export const useChallengeStandings = (id: string) => {
+  const user = useSession((s) => s.user);
+  const version = useChallengeStore((s) => s.version);
+  return useAsync((r) => (user ? r.challenges.standings(user.id, id) : Promise.resolve([])), [user?.id, id], version);
+};
+
+export const useFriends = () => {
+  const user = useSession((s) => s.user);
+  const following = useListsStore((s) => s.lists.following.size);
+  return useAsync((r) => (user ? r.challenges.friends(user.id) : Promise.resolve([])), [user?.id, following]);
+};
+
+export function useChallengeActions() {
+  const repos = useRepositories();
+  const user = useSession((s) => s.user);
+  const bump = useChallengeStore((s) => s.bump);
+  const run = async <T,>(work: (userId: string) => Promise<T>): Promise<T> => {
+    if (!user) throw new Error('Please log in again.');
+    const result = await work(user.id);
+    bump();
+    return result;
+  };
+  return {
+    create: (input: NewChallenge) => run((me) => repos.challenges.create(me, input)),
+    invite: (id: string, userIds: string[]) => run(() => repos.challenges.invite(id, userIds)),
+    join: (code: string) => run((me) => repos.challenges.join(me, code)),
+    accept: (id: string) => run((me) => repos.challenges.accept(me, id)),
+    leave: (id: string) => run((me) => repos.challenges.leave(me, id)),
+    removeMember: (id: string, userId: string) => run(() => repos.challenges.removeMember(id, userId)),
   };
 }

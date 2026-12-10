@@ -10,6 +10,5 @@ dropdb --if-exists "$DB"
 createdb "$DB"
 "${PSQL[@]}" -f supabase/tests/shim/supabase_shim.sql > /dev/null
 for f in supabase/migrations/*.sql; do [ -e "$f" ] && "${PSQL[@]}" -f "$f" > /dev/null; done
-[ -f supabase/seed.sql ] && "${PSQL[@]}" -f supabase/seed.sql > /dev/null
 for f in supabase/seed/*.sql; do [ -e "$f" ] && "${PSQL[@]}" -f "$f" > /dev/null; done
 pg_prove -d "$DB" --ext .sql supabase/tests/*.test.sql

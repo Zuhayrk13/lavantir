@@ -1,4 +1,7 @@
 import type {
+  Challenge,
+  ChallengeGoal,
+  ChallengeStanding,
   Difficulty,
   Discovery,
   FeedPost,
@@ -85,6 +88,7 @@ export interface DiscoveryRepository {
   listForUser(userId: string): Promise<Discovery[]>;
   /**
    * Idempotent: returns the existing discovery if the spot was already discovered.
+   * Being there also scores in your running challenges, even for places you already knew.
    * `at` is where the user is; the backend checks it is within 200 m of the spot.
    */
   discover(userId: string, spotId: string, at?: LngLat): Promise<Discovery>;
@@ -168,7 +172,7 @@ export interface AdminReport {
   imageUris: string[];
 }
 
-export type SpotPatch = Partial<Pick<Spot, 'name' | 'region' | 'category' | 'difficulty' | 'description' | 'coordinate'>>;
+export type SpotPatch = Partial<Pick<Spot, 'name' | 'region' | 'category' | 'difficulty' | 'description' | 'coordinate' | 'entryFee' | 'feeNote'>>;
 
 /** Only works for admins; the backend refuses everyone else. */
 export interface AdminRepository {
@@ -182,6 +186,38 @@ export interface AdminRepository {
   reviewRestaurant(restaurantId: string, approve: boolean, reason?: string): Promise<void>;
   resolveReport(reportId: string, removePost: boolean): Promise<void>;
   updateSpot(spotId: string, patch: SpotPatch): Promise<void>;
+}
+
+export interface NewChallenge {
+  name: string;
+  goal: ChallengeGoal;
+  /** Number of places to visit (race only). */
+  target?: number;
+  /** ISO time; now when left out. */
+  startsAt?: string;
+  /** 1 hour to 90 days. */
+  hours: number;
+  /** Places that count, or null for every place. */
+  spotIds: string[] | null;
+  inviteIds: string[];
+}
+
+export interface ChallengeRepository {
+  /** People you can invite: you follow them or they follow you. */
+  friends(userId: string): Promise<User[]>;
+  /** Challenges I joined or am invited to. */
+  mine(userId: string): Promise<Challenge[]>;
+  standings(userId: string, id: string): Promise<ChallengeStanding[]>;
+  /** Returns the new challenge's id. */
+  create(userId: string, input: NewChallenge): Promise<string>;
+  invite(id: string, userIds: string[]): Promise<void>;
+  /** Join with a friend's code. Returns the challenge's id. */
+  join(userId: string, code: string): Promise<string>;
+  accept(userId: string, id: string): Promise<void>;
+  /** Decline or leave. When the creator leaves, the challenge is deleted. */
+  leave(userId: string, id: string): Promise<void>;
+  /** Creator only. */
+  removeMember(id: string, userId: string): Promise<void>;
 }
 
 export interface LeaderboardRepository {
@@ -200,4 +236,5 @@ export interface Repositories {
   submissions: SubmissionRepository;
   moderation: ModerationRepository;
   admin: AdminRepository;
+  challenges: ChallengeRepository;
 }

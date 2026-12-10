@@ -193,6 +193,15 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
           </View>
         </Card>
 
+        {isMe ? (
+          <Button
+            title="Places by district"
+            variant="secondary"
+            onPress={() => router.push('/places')}
+            icon={<Ionicons name="list" size={18} color={theme.colors.text} />}
+          />
+        ) : null}
+
         <BadgeShelf badges={badges} />
 
         <Segmented options={tabs} value={tab} onChange={setTab} />
