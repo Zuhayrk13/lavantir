@@ -65,7 +65,8 @@
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "db:test": "bash scripts/db-test.sh"
+    "db:test": "bash scripts/db-test.sh",
+    "import:places": "node scripts/import-places.js"
   },
   "private": true
 }
