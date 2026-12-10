@@ -56,6 +56,8 @@ test('Supabase auth errors become friendly codes', () => {
   expect(authErrorFrom({ message: 'Password should be at least 8 characters', code: 'weak_password' }).code).toBe('weak-password');
   expect(authErrorFrom({ message: 'x', status: 429 }).code).toBe('rate-limited');
   expect(authErrorFrom({ message: 'x' })).toBeInstanceOf(AuthError);
+  expect(authErrorFrom({ message: 'Network request failed' }).code).toBe('network');
+  expect(authErrorFrom({ message: 'x', name: 'AuthRetryableFetchError', status: 0 }).code).toBe('network');
 });
 
 test('database errors become messages people understand', () => {

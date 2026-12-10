@@ -22,7 +22,14 @@ export interface RestaurantRepository {
   listForSpot(spotId: string): Promise<Restaurant[]>;
 }
 
-export type AuthErrorCode = 'email-taken' | 'invalid-credentials' | 'confirm-email' | 'email-not-confirmed' | 'weak-password' | 'rate-limited';
+export type AuthErrorCode =
+  | 'email-taken'
+  | 'invalid-credentials'
+  | 'confirm-email'
+  | 'email-not-confirmed'
+  | 'weak-password'
+  | 'rate-limited'
+  | 'network';
 
 const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
   'email-taken': 'An account with this email already exists.',
@@ -31,6 +38,7 @@ const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
   'email-not-confirmed': 'Confirm your email first. Check your inbox for the link we sent.',
   'weak-password': 'Choose a stronger password (at least 8 characters).',
   'rate-limited': 'Too many attempts. Please wait a minute and try again.',
+  network: 'No internet connection. Check your connection and try again.',
 };
 
 /** confirm-email is not a failure: sign-up worked and the account waits for the emailed link. */

@@ -178,10 +178,14 @@ export function reportFromRow(baseUrl: string, row: AdminReportRow): AdminReport
   };
 }
 
-type ErrorLike = { message?: string; code?: string; status?: number };
+type ErrorLike = { message?: string; code?: string; status?: number; name?: string };
 
 export function authErrorFrom(error: ErrorLike): AuthError {
   const msg = (error.message ?? '').toLowerCase();
+  // Never tell someone who is offline that their password is wrong.
+  if (error.name === 'AuthRetryableFetchError' || /network request failed|fetch failed|failed to fetch/.test(msg)) {
+    return new AuthError('network');
+  }
   if (error.status === 429 || error.code === 'over_request_rate_limit' || msg.includes('rate limit')) return new AuthError('rate-limited');
   if (error.code === 'weak_password' || msg.includes('password should')) return new AuthError('weak-password');
   if (msg.includes('not confirmed')) return new AuthError('email-not-confirmed');

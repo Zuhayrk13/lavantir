@@ -67,6 +67,7 @@ export function useFeedPager(query: FeedQuery = {}) {
   // post, other tab) drops them and starts paging again.
   const [paged, setPaged] = useState<{ base?: FeedPost[]; older: FeedPost[]; done: boolean }>({ older: [], done: false });
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<Error | null>(null);
   const current = paged.base === first.data;
   const older = current ? paged.older : [];
   const done = current && paged.done;
@@ -78,6 +79,7 @@ export function useFeedPager(query: FeedQuery = {}) {
     if (done || loadingMore || !last) return;
     const base = first.data;
     setLoadingMore(true);
+    setMoreError(null);
     try {
       const page = await repos.feed.list({ ...query, before: last.createdAt });
       setPaged((p) => {
@@ -85,13 +87,15 @@ export function useFeedPager(query: FeedQuery = {}) {
         if (!page.length) return { base, older: prev, done: true };
         return { base, older: [...prev, ...page.filter((x) => !prev.some((o) => o.id === x.id))], done: false };
       });
+    } catch (e) {
+      setMoreError(e instanceof Error ? e : new Error('Could not load more posts.'));
     } finally {
       setLoadingMore(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repos, done, loadingMore, last?.createdAt, first.data, query.scope, query.authorId, query.spotId]);
 
-  return { posts, loading: first.loading, error: first.error, refresh: first.refresh, loadMore, loadingMore, done };
+  return { posts, loading: first.loading, error: first.error ?? moreError, refresh: first.refresh, loadMore, loadingMore, done };
 }
 
 export function useCreatePost() {

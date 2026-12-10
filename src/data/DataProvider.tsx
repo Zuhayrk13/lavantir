@@ -33,13 +33,14 @@ export function DataProvider({ children, repositories }: { children: ReactNode; 
 
   useEffect(() => {
     if (!user) return setDiscovered([]);
-    repos.discoveries.listForUser(user.id).then((ds) => setDiscovered(ds.map((d) => d.spotId)));
+    // Offline at start-up: keep going with nothing loaded rather than crash; the next launch retries.
+    repos.discoveries.listForUser(user.id).then((ds) => setDiscovered(ds.map((d) => d.spotId)), () => {});
   }, [repos, user, setDiscovered]);
 
   useEffect(() => {
     for (const name of ['saved', 'liked', 'following'] as const) {
       if (!user) setList(name, []);
-      else repos.lists.get(user.id, name).then((ids) => setList(name, ids));
+      else repos.lists.get(user.id, name).then((ids) => setList(name, ids), () => {});
     }
   }, [repos, user, setList]);
 

@@ -56,7 +56,7 @@ create table public.reports (
   unique (post_id, reporter_id)
 );
 
-/** True when either person has blocked the other. */
+/** True when either person has blocked the other. Internal only: it would reveal other people's blocks. */
 create function public.is_blocked_between(a uuid, b uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -64,11 +64,18 @@ language sql stable security definer set search_path = '' as $$
     where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a)
   )
 $$;
+revoke execute on function public.is_blocked_between(uuid, uuid) from public, anon, authenticated;
+
+/** True when you and this person have blocked each other (either way). Safe to expose: it only ever asks about you. */
+create function public.blocked_with_me(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and public.is_blocked_between(auth.uid(), other)
+$$;
 
 -- Row level security ---------------------------------------------------------
 alter table public.posts enable row level security;
 create policy "visible posts" on public.posts for select using (
-  removed_at is null and (auth.uid() is null or not public.is_blocked_between(auth.uid(), author_id))
+  removed_at is null and not public.blocked_with_me(author_id)
 );
 create policy "authors delete their posts" on public.posts for delete to authenticated using (author_id = auth.uid());
 revoke insert, update on public.posts from anon, authenticated;
@@ -87,7 +94,7 @@ revoke update on public.likes from anon, authenticated;
 alter table public.follows enable row level security;
 create policy "follows are public" on public.follows for select using (true);
 create policy "you follow as yourself" on public.follows for insert to authenticated
-  with check (follower_id = auth.uid() and not public.is_blocked_between(follower_id, followee_id));
+  with check (follower_id = auth.uid() and not public.blocked_with_me(followee_id));
 create policy "you unfollow as yourself" on public.follows for delete to authenticated using (follower_id = auth.uid());
 revoke update on public.follows from anon, authenticated;
 
@@ -124,6 +131,9 @@ declare
   new_id uuid;
 begin
   if me is null then raise exception 'not_signed_in' using errcode = '28000'; end if;
+  if not exists (select 1 from public.spots where id = p_spot_id and status = 'approved') then
+    raise exception 'spot_not_found';
+  end if;
   if not exists (select 1 from public.discoveries where user_id = me and spot_id = p_spot_id) then
     raise exception 'discover_first';
   end if;
@@ -165,7 +175,7 @@ language sql stable security definer set search_path = '' as $$
     array(select ph.path from public.post_photos ph where ph.post_id = p.id order by ph.position)
   from public.posts p
   join public.profiles a on a.id = p.author_id
-  join public.spots s on s.id = p.spot_id
+  join public.spots s on s.id = p.spot_id and s.status = 'approved'
   where p.removed_at is null
     and (p_before is null or p.created_at < p_before)
     and (p_author is null or p.author_id = p_author)
@@ -222,20 +232,25 @@ begin
     order by r.post_id, r.created_at;
 end $$;
 
-/** Close a post's reports; optionally remove the post. */
+/** Close a post's reports; optionally remove the post. Returns the removed post's photo paths so the app can delete them. */
 create function public.resolve_report(p_report_id uuid, p_remove_post boolean)
-returns void
+returns text[]
 language plpgsql security definer set search_path = '' as $$
-declare target uuid;
+declare
+  target uuid;
+  paths text[] := array[]::text[];
 begin
   perform public.require_admin();
   select post_id into target from public.reports where id = p_report_id;
   if target is null then raise exception 'report_not_found'; end if;
   if p_remove_post then
     update public.posts set removed_at = now(), removed_reason = 'reported' where id = target;
+    select coalesce(array_agg(path order by position), array[]::text[]) into paths
+    from public.post_photos where post_id = target;
   end if;
   update public.reports set resolved_at = now(), resolved_by = auth.uid()
   where post_id = target and resolved_at is null;
+  return paths;
 end $$;
 
 revoke execute on function public.create_post(text, text, text[]) from public, anon;
@@ -243,3 +258,12 @@ revoke execute on function public.report_post(uuid, text, text) from public, ano
 revoke execute on function public.admin_reports() from public, anon;
 revoke execute on function public.resolve_report(uuid, boolean) from public, anon;
 revoke execute on function public.unfollow_on_block() from public, anon, authenticated;
+
+-- Explicit permissions (see the core migration).
+grant select on public.posts, public.post_photos, public.likes, public.follows to anon, authenticated;
+grant delete on public.posts to authenticated;
+grant select, insert, delete on public.likes, public.follows, public.blocks to authenticated;
+grant execute on function public.create_post(text, text, text[]), public.report_post(uuid, text, text),
+  public.admin_reports(), public.resolve_report(uuid, boolean) to authenticated;
+grant execute on function public.feed(text, timestamptz, int, uuid, text), public.user_stats(uuid),
+  public.blocked_with_me(uuid) to anon, authenticated;

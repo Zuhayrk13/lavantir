@@ -64,3 +64,52 @@ test('if the post cannot be created, its uploaded photos are deleted', async () 
   expect(upload).toHaveBeenCalledTimes(2);
   expect(remove).toHaveBeenCalledWith(['u1/photo-0.jpg', 'u1/photo-1.jpg']);
 });
+
+/** A query builder stand-in: every filter returns itself; awaiting it gives `result(calls)`. */
+function query(result: (calls: string[][]) => unknown) {
+  const calls: string[][] = [];
+  const q: Record<string, unknown> = {};
+  for (const m of ['select', 'or', 'eq', 'order', 'limit', 'range', 'delete', 'in']) {
+    q[m] = (...args: unknown[]) => {
+      calls.push([m, ...args.map(String)]);
+      return q;
+    };
+  }
+  q.then = (resolve: (v: unknown) => void) => resolve(result(calls));
+  return q;
+}
+
+test('the map loads every spot, past the 1000-row page limit', async () => {
+  const total = 2300;
+  const row = (i: number) => ({
+    id: `s${i}`, name: `S${i}`, region: '', category: 'beach', difficulty: 'easy', description: '',
+    lng: 57.5, lat: -20.2, status: 'approved', rejection_reason: null, verified: true, created_by: null,
+  });
+  const { client } = fakeClient();
+  (client as unknown as { from: unknown }).from = () =>
+    query((calls) => {
+      const range = calls.find((c) => c[0] === 'range');
+      const from = Number(range?.[1] ?? 0);
+      const to = Math.min(Number(range?.[2] ?? 999), from + 999, total - 1);
+      return { data: Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => row(from + i)), error: null };
+    });
+  const spots = await createSupabaseRepositories(config, client).spots.list();
+  expect(spots).toHaveLength(total);
+  expect(new Set(spots.map((s) => s.id)).size).toBe(total);
+});
+
+test('deleting your post also deletes its photos', async () => {
+  const { client, remove } = fakeClient();
+  (client as unknown as { from: unknown }).from = (table: string) =>
+    query(() => (table === 'post_photos' ? { data: [{ path: 'u1/a.jpg' }, { path: 'u1/b.jpg' }], error: null } : { data: null, error: null }));
+  await createSupabaseRepositories(config, client).feed.remove('p1');
+  expect(remove).toHaveBeenCalledWith(['u1/a.jpg', 'u1/b.jpg']);
+});
+
+test('removing a reported post deletes its photos', async () => {
+  const rpc = jest.fn(async () => ({ data: ['u2/bad.jpg'], error: null }));
+  const { client, remove } = fakeClient({ rpc });
+  await createSupabaseRepositories(config, client).admin.resolveReport('r1', true);
+  expect(rpc).toHaveBeenCalledWith('resolve_report', { p_report_id: 'r1', p_remove_post: true });
+  expect(remove).toHaveBeenCalledWith(['u2/bad.jpg']);
+});

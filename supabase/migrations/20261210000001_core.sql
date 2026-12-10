@@ -116,8 +116,13 @@ create table public.restaurants (
 create index restaurants_spot_idx on public.restaurants (spot_id);
 
 alter table public.restaurants enable row level security;
+-- Approved restaurants show only while their spot is public (otherwise they would reveal a hidden spot).
 create policy "approved restaurants are public" on public.restaurants
-  for select using (status = 'approved' or created_by = auth.uid() or public.is_admin());
+  for select using (
+    (status = 'approved' and exists (select 1 from public.spots s where s.id = spot_id and s.status = 'approved'))
+    or created_by = auth.uid()
+    or public.is_admin()
+  );
 create policy "admins edit restaurants" on public.restaurants
   for update to authenticated using (public.is_admin()) with check (public.is_admin());
 revoke insert, update, delete on public.restaurants from anon, authenticated;
@@ -199,10 +204,15 @@ create function public.leaderboard(p_limit int default 100)
 returns table (user_id uuid, display_name text, avatar_path text, avatar_color text, discovered_count int, rank int)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.display_name, p.avatar_path, p.avatar_color, c.n, (rank() over (order by c.n desc))::int
-  from (select d.user_id, count(*)::int as n from public.discoveries d group by d.user_id) c
+  from (
+    select d.user_id, count(*)::int as n
+    from public.discoveries d
+    join public.spots s on s.id = d.spot_id and s.status = 'approved'
+    group by d.user_id
+  ) c
   join public.profiles p on p.id = c.user_id
   order by c.n desc, p.display_name
-  limit p_limit
+  limit least(greatest(p_limit, 1), 200)
 $$;
 
 /** Everyone who has discovered a (visible) spot. */
@@ -312,6 +322,12 @@ returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform public.require_admin();
+  if p_approve and not exists (
+    select 1 from public.restaurants r join public.spots s on s.id = r.spot_id
+    where r.id = p_restaurant_id and s.status = 'approved'
+  ) then
+    raise exception 'approve the spot first';
+  end if;
   if not p_approve and nullif(trim(coalesce(p_reason, '')), '') is null then
     raise exception 'a rejection needs a reason';
   end if;
@@ -331,3 +347,17 @@ revoke execute on function public.submit_spot(text, text, text, text, float8, fl
 revoke execute on function public.suggest_restaurant(text, text, text, int, text, float8, float8) from public, anon;
 revoke execute on function public.review_spot(text, boolean, text) from public, anon;
 revoke execute on function public.review_restaurant(text, boolean, text) from public, anon;
+
+-- Explicit permissions, so the app works even if the project does not expose new tables automatically.
+-- Row Level Security above decides which rows each person actually sees.
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.spots, public.spot_photos, public.restaurants to anon, authenticated;
+grant select on public.discoveries to authenticated;
+grant select, insert, delete on public.saved_spots to authenticated;
+grant execute on function public.discover_spot(text, float8, float8) to authenticated;
+grant execute on function public.submit_spot(text, text, text, text, float8, float8, text, text[]) to authenticated;
+grant execute on function public.suggest_restaurant(text, text, text, int, text, float8, float8) to authenticated;
+grant execute on function public.review_spot(text, boolean, text) to authenticated;
+grant execute on function public.review_restaurant(text, boolean, text) to authenticated;
+grant execute on function public.leaderboard(int), public.spot_explorers(text), public.user_discoveries(uuid),
+  public.is_admin(), public.distance_m(float8, float8, float8, float8) to anon, authenticated;

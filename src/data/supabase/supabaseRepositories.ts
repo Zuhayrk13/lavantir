@@ -29,6 +29,7 @@ import {
 const PROFILE_COLUMNS = 'id, display_name, bio, avatar_path, avatar_color, is_admin';
 const RESTAURANT_COLUMNS = 'id, spot_id, name, cuisine, price_level, note, lng, lat, status, rejection_reason, created_by';
 const FEED_PAGE = 20;
+const SPOT_PAGE = 1000;
 /** Where emailed links send people back to (must be in Supabase's allowed redirect URLs). */
 const authRedirect = () => Linking.createURL('auth-callback');
 
@@ -83,7 +84,15 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         const me = await myId();
         // Approved spots, plus my own waiting ones (admins can read more, but the map shows only these).
         const filter = me ? `status.eq.approved,and(created_by.eq.${me},status.eq.pending)` : 'status.eq.approved';
-        const rows = must(await db.from('spots').select(SPOT_COLUMNS).or(filter).order('name').limit(5000)) as SpotRow[];
+        // Supabase returns at most 1000 rows per request, so read the island page by page.
+        const rows: SpotRow[] = [];
+        for (let from = 0; ; from += SPOT_PAGE) {
+          const page = must(
+            await db.from('spots').select(SPOT_COLUMNS).or(filter).order('name').order('id').range(from, from + SPOT_PAGE - 1),
+          ) as SpotRow[];
+          rows.push(...page);
+          if (page.length < SPOT_PAGE) break;
+        }
         return rows.map((r) => spotFromRow(base, r));
       },
       get: spotById,
@@ -223,7 +232,10 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         };
       },
       async remove(postId) {
+        const photos = must(await db.from('post_photos').select('path').eq('post_id', postId)) as { path: string }[] | null;
         must(await db.from('posts').delete().eq('id', postId));
+        // Free the storage too (only your own files can be deleted, which is exactly these).
+        if (photos?.length) await db.storage.from('post-photos').remove(photos.map((p) => p.path));
       },
     },
 
@@ -366,7 +378,9 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         must(await db.rpc('review_restaurant', { p_restaurant_id: restaurantId, p_approve: approve, p_reason: reason ?? null }));
       },
       async resolveReport(reportId, removePost) {
-        must(await db.rpc('resolve_report', { p_report_id: reportId, p_remove_post: removePost }));
+        const paths = must(await db.rpc('resolve_report', { p_report_id: reportId, p_remove_post: removePost })) as string[] | null;
+        // A removed post's photos must stop being reachable, not just hidden from the feed.
+        if (paths?.length) await db.storage.from('post-photos').remove(paths);
       },
       async updateSpot(spotId, patch) {
         const { coordinate, ...rest } = patch;

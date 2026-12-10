@@ -56,10 +56,8 @@ grant execute on function auth.uid(), auth.role() to anon, authenticated, servic
 grant select on storage.buckets to anon, authenticated;
 grant all on storage.objects to anon, authenticated, service_role;
 
--- Supabase gives these roles table/function privileges by default; RLS does the restricting.
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- Supabase can give these roles access to new tables automatically, but a project can turn that off.
+-- The shim does NOT, so the migrations must grant everything they need explicitly.
 
 -- Test helpers
 create schema tests;

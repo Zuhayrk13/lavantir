@@ -48,3 +48,22 @@ test('the feed loads older posts page by page and stops at the end', async () =>
   expect(result.current.posts).toHaveLength(25);
   expect(result.current.done).toBe(true);
 });
+
+test('a failed "load more" is reported, not thrown', async () => {
+  const { useFeedPager } = jest.requireActual('@/data/hooks') as typeof import('@/data/hooks');
+  const repos = createMockRepositories();
+  const post = {
+    id: 'p1', author: { id: 'a', displayName: 'A', email: '', avatarColor: '#000' }, spotId: 's', caption: '',
+    createdAt: '2026-01-01T00:00:00Z', likes: 0, gradient: ['#000', '#fff'] as [string, string],
+  };
+  repos.feed.list = async ({ before } = {}) => {
+    if (before) throw new Error('No internet connection. Please try again.');
+    return [post];
+  };
+  const wrapper = ({ children }: { children: ReactNode }) => <DataProvider repositories={repos}>{children}</DataProvider>;
+  const { result } = await renderHook(() => useFeedPager({}), { wrapper });
+  await waitFor(() => expect(result.current.posts).toHaveLength(1));
+  await act(async () => result.current.loadMore());
+  expect(result.current.error?.message).toMatch(/internet/);
+  expect(result.current.posts).toHaveLength(1);
+});

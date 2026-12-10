@@ -16,7 +16,7 @@ export default function FeedScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('all');
-  const { posts: visible, loading, refresh, loadMore, loadingMore } = useFeedPager({
+  const { posts: visible, loading, error, refresh, loadMore, loadingMore } = useFeedPager({
     scope: tab === 'following' ? 'following' : 'everyone',
   });
   const { data: spots = [] } = useSpots();
@@ -67,7 +67,16 @@ export default function FeedScreen() {
         ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 12 }} color={theme.colors.primary} /> : undefined}
         contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: insets.bottom + 110 }}
         ListEmptyComponent={
-          loading ? undefined : (
+          loading ? undefined : error ? (
+            <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
+              <Ionicons name="cloud-offline-outline" size={36} color={theme.colors.accent} />
+              <Text variant="heading">Couldn’t load the feed</Text>
+              <Text color="textMuted" style={{ textAlign: 'center' }}>
+                {error.message}
+              </Text>
+              <Button title="Try again" variant="secondary" onPress={refresh} />
+            </Card>
+          ) : (
             <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
               <Ionicons name="people-outline" size={36} color={theme.colors.primary} />
               <Text variant="heading">{tab === 'following' ? 'Follow some explorers' : 'No posts yet'}</Text>
