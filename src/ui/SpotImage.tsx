@@ -22,7 +22,7 @@ export function SpotImage({
   shade = false,
   style,
 }: {
-  spot: Pick<Spot, 'id' | 'coordinate' | 'gradient' | 'category'>;
+  spot: Pick<Spot, 'id' | 'coordinate' | 'gradient' | 'category'> & Pick<Partial<Spot>, 'photoUrls'>;
   height: number;
   /** Approximate rendered width, used to request the right image size. */
   width?: number;
@@ -33,7 +33,9 @@ export function SpotImage({
   shade?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const uri = aerialImageUrl(spot.id, spot.coordinate, { width, height, zoom });
+  // A real photo (from the person who added the spot) beats the aerial view.
+  const photo = spot.photoUrls?.[0];
+  const uri = photo ?? aerialImageUrl(spot.id, spot.coordinate, { width, height, zoom });
   return (
     <View style={[{ height, borderRadius: radius, overflow: 'hidden' }, style]}>
       <GradientImage colors={spot.gradient} category={spot.category} height={height} radius={0} />
@@ -54,7 +56,7 @@ export function SpotImage({
           pointerEvents="none"
         />
       ) : null}
-      {attribution && uri ? (
+      {attribution && uri && !photo ? (
         <Text variant="caption" style={styles.credit}>
           © Mapbox © Maxar
         </Text>

@@ -27,6 +27,7 @@ export function SpotPin({
   discovered,
   selected,
   dimmed,
+  pending = false,
   onPress,
 }: {
   spot: Spot;
@@ -34,6 +35,8 @@ export function SpotPin({
   selected: boolean;
   /** Not matching the current filter. */
   dimmed?: boolean;
+  /** Submitted by you and waiting for an admin. */
+  pending?: boolean;
   onPress(): void;
 }) {
   const scale = useSharedValue(0);
@@ -60,9 +63,9 @@ export function SpotPin({
     <Pressable
       onPress={onPress}
       hitSlop={10}
-      style={{ opacity: dimmed ? 0.45 : 1, alignItems: 'center' }}
+      style={{ opacity: dimmed ? 0.45 : pending ? 0.8 : 1, alignItems: 'center' }}
       accessibilityRole="button"
-      accessibilityLabel={`${spot.name}${discovered ? ', discovered' : ', not discovered yet'}`}>
+      accessibilityLabel={`${spot.name}${pending ? ', waiting for approval' : discovered ? ', discovered' : ', not discovered yet'}`}>
       <Animated.View style={[styles.wrap, body]}>
         {discovered || selected ? (
           <Animated.View style={[styles.halo, { backgroundColor: discovered ? color : palette.lagoon }, halo]} />
@@ -73,7 +76,11 @@ export function SpotPin({
             { backgroundColor: color, borderColor: selected ? palette.lagoon : discovered ? palette.white : 'rgba(0,0,0,0.08)' },
           ]}>
           <Ionicons name={CATEGORY_ICONS[spot.category]} size={18} color={iconColor} />
-          {!discovered ? (
+          {pending ? (
+            <View style={[styles.lock, { backgroundColor: palette.coral }]}>
+              <Ionicons name="hourglass" size={8} color={palette.white} />
+            </View>
+          ) : !discovered ? (
             <View style={styles.lock}>
               <Ionicons name="lock-closed" size={8} color={palette.white} />
             </View>

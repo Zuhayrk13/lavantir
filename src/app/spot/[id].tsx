@@ -227,23 +227,51 @@ export default function SpotScreen() {
             )}
           </View>
 
-          {restaurants.length > 0 ? (
-            <View style={{ gap: 4 }}>
-              <Text variant="label" color="textMuted">
-                Hidden gems nearby
-              </Text>
+          {spot.status === 'pending' || spot.status === 'rejected' ? (
+            <Card style={{ gap: 6, borderWidth: 1, borderColor: theme.colors.accent }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name={spot.status === 'pending' ? 'hourglass-outline' : 'close-circle-outline'} size={18} color={theme.colors.accent} />
+                <Text variant="heading" style={{ fontSize: 15 }}>
+                  {spot.status === 'pending' ? 'Waiting for approval' : 'Not approved'}
+                </Text>
+              </View>
               <Text variant="caption" color="textMuted">
-                Small local places to try instead of the big chains.
+                {spot.status === 'pending'
+                  ? 'Only you can see this spot until an admin checks it.'
+                  : spot.rejectionReason ?? 'An admin did not approve this spot.'}
               </Text>
-              {restaurants.map((r) => (
-                <RestaurantRow
-                  key={r.id}
-                  restaurant={r}
-                  distance={`${formatDistance(distanceMeters(spot.coordinate, r.coordinate))} from the spot`}
-                />
-              ))}
-            </View>
+            </Card>
           ) : null}
+
+          <View style={{ gap: 4 }}>
+            <Text variant="label" color="textMuted">
+              Hidden gems nearby
+            </Text>
+            <Text variant="caption" color="textMuted">
+              Small local places to try instead of the big chains.
+            </Text>
+            {restaurants.map((r) => (
+              <RestaurantRow
+                key={r.id}
+                restaurant={r}
+                distance={`${formatDistance(distanceMeters(spot.coordinate, r.coordinate))} from the spot`}
+              />
+            ))}
+            {spot.status !== 'rejected' ? (
+              <Pressable
+                onPress={() => router.push({ pathname: '/suggest-restaurant', params: { spot: spot.id } })}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.suggest,
+                  { borderColor: theme.colors.border, opacity: pressed ? 0.6 : 1, marginTop: restaurants.length ? 4 : 8 },
+                ]}>
+                <Ionicons name="add-circle-outline" size={20} color={theme.colors.primary} />
+                <Text variant="caption" color="primary">
+                  {restaurants.length ? 'Know another good place? Suggest it' : 'Know a good local place to eat here? Suggest it'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
 
           <View style={{ gap: 10 }}>
             <Text variant="label" color="textMuted">
@@ -284,6 +312,7 @@ export default function SpotScreen() {
 }
 
 const styles = StyleSheet.create({
+  suggest: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO },
   body: { padding: 20, gap: 22, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -24 },

@@ -365,6 +365,7 @@ function IslandMap() {
                 discovered={discoveredIds.has(spot.id)}
                 selected={selected?.id === spot.id}
                 dimmed={!matches(spot)}
+                pending={spot.status === 'pending'}
                 onPress={() => select(spot)}
               />
             </Mapbox.MarkerView>

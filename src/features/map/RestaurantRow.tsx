@@ -25,6 +25,7 @@ export function RestaurantRow({ restaurant, distance }: { restaurant: Restaurant
             {restaurant.name}
           </Text>
           {restaurant.isSample ? <Chip label="Sample" /> : null}
+          {restaurant.status === 'pending' ? <Chip label="Waiting for approval" tone="accent" /> : null}
         </View>
         <Text variant="caption" color="textMuted">
           {restaurant.cuisine} · {'Rs'.repeat(restaurant.priceLevel)} · {distance}

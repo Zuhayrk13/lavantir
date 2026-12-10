@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import type { ComponentProps } from 'react';
 import { useMemo, useState } from 'react';
+import { router } from 'expo-router';
 import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -219,6 +220,7 @@ export function MapOverlay({
           <ControlButton icon={touring ? 'stop' : 'play'} label={touring ? 'Stop island tour' : 'Start island tour'} onPress={onTour} active={touring} />
           <ControlButton icon="navigate" label="Go to my location" onPress={onLocate} />
           <ControlButton icon="scan-outline" label="Show the whole island" onPress={onRecenter} />
+          <ControlButton icon="add" label="Add a new spot" onPress={() => router.push('/submit-spot')} active />
         </Animated.View>
       ) : null}
     </View>
