@@ -243,6 +243,7 @@ export function MapOverlay({
               contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: 10 }}
               style={{ flexGrow: 0 }}>
               {area ? <FilterChip icon={area.icon} label={area.name} active clear onPress={onClearArea} /> : null}
+              <FilterChip icon="sparkles" label="Plan my day" active={false} onPress={() => router.push('/plan')} />
               <FilterChip icon="eye-off-outline" label="Hide places" active={false} onPress={onHidePlaces} />
               <FilterChip icon="happy-outline" label="Free entry" active={freeOnly} clear={freeOnly} onPress={() => onFreeOnly(!freeOnly)} />
               {FILTERS.map((f) => {

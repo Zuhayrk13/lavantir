@@ -66,6 +66,7 @@ function RootStack() {
           <Stack.Screen name="challenge/[id]" />
           <Stack.Screen name="new-challenge" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="passport" />
+          <Stack.Screen name="plan" />
           <Stack.Screen name="share" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="admin" />
           <Stack.Screen name="edit-spot" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

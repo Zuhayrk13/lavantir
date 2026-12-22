@@ -38,6 +38,30 @@ export function regionFor(at: LngLat): string {
   return best;
 }
 
+/** The main island: the biggest outline of each district. The others are islets. */
+const MAINLAND = DISTRICTS.map((d) => d.rings.reduce((a, b) => (b.length > a.length ? b : a)));
+/** Beaches and piers can lie just outside the border line. */
+const SHORE_M = 250;
+
+/** Whether you need a boat (or a long swim) to get there. */
+export function isOffshore(at: LngLat): boolean {
+  if (MAINLAND.some((ring) => inRing(at, ring))) return false;
+  const kx = 111_320 * Math.cos((at[1] * Math.PI) / 180);
+  const ky = 110_574;
+  return MAINLAND.every((ring) => {
+    for (let i = 1; i < ring.length; i++) {
+      // Distance to this piece of coast, in metres.
+      const ax = (ring[i - 1][0] - at[0]) * kx;
+      const ay = (ring[i - 1][1] - at[1]) * ky;
+      const dx = (ring[i][0] - at[0]) * kx - ax;
+      const dy = (ring[i][1] - at[1]) * ky - ay;
+      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(ax + t * dx, ay + t * dy) <= SHORE_M) return false;
+    }
+    return true;
+  });
+}
+
 export type DistrictProgress = { name: string; spots: Spot[]; found: number; total: number; complete: boolean };
 
 /** Approved places per district and how many are discovered. Districts without places are left out. */

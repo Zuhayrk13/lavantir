@@ -1,6 +1,6 @@
 import { SEED_SPOTS } from '@/data/mock/seed/spots';
 import { buildFogPolygon, buildRevealed } from '@/lib/geo';
-import { clearedPercent, DISTRICTS, districtBounds, districtProgress, regionFor } from '@/lib/regions';
+import { clearedPercent, DISTRICTS, districtBounds, districtProgress, regionFor, isOffshore } from '@/lib/regions';
 
 test('places are in the right district, using the real borders', () => {
   expect(DISTRICTS).toHaveLength(9);
@@ -37,4 +37,11 @@ test('the cleared share counts land only, once, and reaches 100 for a finished i
   expect(clearedPercent(buildRevealed([inland, inland]))).toBeCloseTo(one, 3);
   expect(clearedPercent(buildRevealed([{ center: [57.3, -20.0], radiusM: 1500 }]))).toBe(0);
   expect(clearedPercent(buildRevealed([], DISTRICTS.flatMap((d) => d.rings)))).toBe(100);
+});
+
+test('knows which places need a boat', () => {
+  // Île aux Cerfs, Île aux Bénitiers, Flat Island, Île aux Aigrettes
+  for (const at of [[57.8038, -20.272], [57.3455, -20.4135], [57.657167, -19.876163], [57.7312, -20.4204]] as [number, number][]) expect(isOffshore(at)).toBe(true);
+  // Le Morne, Gris Gris cliffs, Trou aux Cerfs, Pointe aux Canonniers, Blue Bay beach
+  for (const at of [[57.325, -20.4542], [57.5322, -20.5245], [57.5115, -20.3179], [57.5555, -20.0039], [57.7095, -20.4437]] as [number, number][]) expect(isOffshore(at)).toBe(false);
 });

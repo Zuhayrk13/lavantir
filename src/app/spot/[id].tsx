@@ -17,6 +17,7 @@ import { useFeed, useMyDiscoveries, useRestaurants, useSession, useSpot, useSpot
 import { PAPER, Stamp, stampDate } from '@/features/island/Stamp';
 import { RestaurantRow } from '@/features/map/RestaurantRow';
 import { useUserLocation } from '@/features/map/useUserLocation';
+import { BeforeYouGo } from '@/features/spot/BeforeYouGo';
 import { FeeChip, FeeNotice } from '@/features/spot/FeeInfo';
 import { SpotActions } from '@/features/spot/SpotActions';
 import { SpotTile } from '@/features/spot/SpotTile';
@@ -180,6 +181,7 @@ export default function SpotScreen() {
           </View>
 
           <FeeNotice spot={spot} />
+          {discovered ? null : <BeforeYouGo spot={spot} />}
 
           <View style={{ gap: 8 }}>
             <Text variant="label" color="textMuted">
