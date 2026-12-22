@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 import { haptics } from '@/lib/haptics';
 
 import { Text } from './Text';
 import { useTheme } from './theme/ThemeProvider';
+
+const PAD = 2;
 
 /** Pill-style tabs with a sliding highlight. */
 export function Segmented<T extends string>({
@@ -20,10 +22,11 @@ export function Segmented<T extends string>({
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const index = Math.max(0, options.findIndex((o) => o.key === value));
-  const segment = width / options.length;
+  // The two pixels of padding on each side belong to no segment.
+  const segment = Math.max(0, width - 2 * PAD) / options.length;
   const thumb = useAnimatedStyle(() => ({
-    width: segment - 4,
-    transform: [{ translateX: withSpring(index * segment, { damping: 18, stiffness: 200 }) }],
+    width: segment,
+    transform: [{ translateX: withTiming(index * segment, { duration: 220, easing: Easing.out(Easing.cubic) }) }],
   }));
 
   return (
@@ -43,7 +46,10 @@ export function Segmented<T extends string>({
               if (!active) haptics.select();
               onChange(o.key);
             }}>
-            <Text variant="caption" style={{ color: active ? theme.colors.text : theme.colors.textMuted, fontSize: 14 }}>
+            <Text
+              variant="caption"
+              numberOfLines={1}
+              style={{ color: active ? theme.colors.text : theme.colors.textMuted, fontSize: segment && segment < 76 ? 11 : options.length > 3 || (segment && segment < 100) ? 12.5 : 14 }}>
               {o.label}
             </Text>
           </Pressable>
@@ -54,12 +60,12 @@ export function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', borderRadius: 999, padding: 2, height: 38 },
+  wrap: { flexDirection: 'row', borderRadius: 999, padding: PAD, height: 38 },
   thumb: {
     position: 'absolute',
-    top: 2,
-    bottom: 2,
-    left: 2,
+    top: PAD,
+    bottom: PAD,
+    left: PAD,
     borderRadius: 999,
     shadowColor: '#000',
     shadowOpacity: 0.12,
@@ -67,5 +73,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  item: { flex: 1, minWidth: 0, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
 });

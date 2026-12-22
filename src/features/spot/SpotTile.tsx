@@ -30,15 +30,15 @@ export function SpotTile({
       <SpotImage spot={spot} height={height} width={width} radius={20} shade zoom={15.4} />
       <View style={styles.overlay} pointerEvents="none">
         {discovered !== undefined ? (
-          <View style={[styles.badge, { backgroundColor: discovered ? palette.lagoon : 'rgba(0,0,0,0.45)' }]}>
+          <View style={[styles.badge, { backgroundColor: discovered ? palette.lagoonDeep : 'rgba(0,0,0,0.45)' }]}>
             <Ionicons name={discovered ? 'checkmark' : 'lock-closed'} size={11} color={palette.white} />
           </View>
         ) : null}
         <View style={{ flex: 1 }} />
-        <Text variant="label" style={{ color: 'rgba(255,255,255,0.85)', fontSize: 10, lineHeight: 12 }}>
+        <Text variant="label" style={{ color: 'rgba(255,255,255,0.95)', fontSize: 10, lineHeight: 12 }}>
           {subtitle ?? CATEGORY_SINGULAR[spot.category]}
         </Text>
-        <Text variant="heading" numberOfLines={2} style={{ color: palette.white, fontSize: 15, lineHeight: 19 }}>
+        <Text variant="heading" numberOfLines={3} style={{ color: palette.white, fontSize: 15, lineHeight: 19 }}>
           {spot.name}
         </Text>
       </View>

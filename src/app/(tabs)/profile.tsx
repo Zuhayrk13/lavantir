@@ -19,7 +19,7 @@ export default function ProfileScreen() {
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Settings"
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.24)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="settings-outline" size={20} color={palette.white} />
           </Pressable>
         </View>

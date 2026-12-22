@@ -28,6 +28,21 @@
         height: 100%;
         flex: 1;
       }
+      /* No white flash while loading in dark mode. */
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #0a0d0d;
+        }
+      }
+      /* Saved emails and passwords: browsers paint these fields pale blue, which hides light text. */
+      input:-webkit-autofill,
+      input:-webkit-autofill:hover,
+      input:-webkit-autofill:focus {
+        -webkit-text-fill-color: var(--field-text);
+        caret-color: var(--field-text);
+        box-shadow: 0 0 0 1000px var(--field) inset;
+      }
       /* The text fields draw their own border. */
       input:focus,
       textarea:focus {

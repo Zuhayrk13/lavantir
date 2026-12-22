@@ -48,7 +48,7 @@ export default function ShareScreen() {
       <BackHeader title="Share" modal />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
         {spots.length ? (
-          <Animated.View entering={ZoomIn.springify().damping(16)} style={{ borderRadius: 22, overflow: 'hidden' }}>
+          <Animated.View entering={ZoomIn.springify()} style={{ borderRadius: 22, overflow: 'hidden' }}>
             <ShareCard
               ref={card}
               width={cardWidth}

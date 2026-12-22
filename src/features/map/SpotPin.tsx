@@ -44,7 +44,7 @@ export function SpotPin({
   const glow = useSharedValue(0);
 
   useEffect(() => {
-    scale.set(withSpring(selected ? 1.15 : 1, { damping: 12, stiffness: 180 }));
+    scale.set(withSpring(selected ? 1.15 : 1, { mass: 1, damping: 14, stiffness: 180 }));
   }, [selected, scale]);
 
   useEffect(() => {
@@ -114,7 +114,7 @@ export function GroupPin({ count, found, onPress }: { count: number; found: numb
       style={({ pressed }) => [
         styles.group,
         {
-          backgroundColor: done ? palette.lagoon : palette.white,
+          backgroundColor: done ? palette.lagoonDeep : palette.white,
           borderColor: done ? palette.white : found > 0 ? palette.lagoon : 'rgba(0,0,0,0.12)',
           transform: [{ scale: pressed ? 0.92 : 1 }],
         },

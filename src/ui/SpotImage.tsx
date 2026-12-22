@@ -19,6 +19,7 @@ export function SpotImage({
   radius = 20,
   zoom,
   attribution = false,
+  creditTop = 6,
   shade = false,
   style,
 }: {
@@ -29,6 +30,8 @@ export function SpotImage({
   radius?: number;
   zoom?: number;
   attribution?: boolean;
+  /** Moves the credit down when buttons cover the top. */
+  creditTop?: number;
   /** Darken the bottom so white text on top stays readable. */
   shade?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -51,13 +54,14 @@ export function SpotImage({
       ) : null}
       {shade ? (
         <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.6)']}
-          style={[StyleSheet.absoluteFill, { top: '45%' }]}
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.58)', 'rgba(0,0,0,0.76)']}
+          locations={[0, 0.25, 0.6, 1]}
+          style={[StyleSheet.absoluteFill, { top: '20%' }]}
           pointerEvents="none"
         />
       ) : null}
       {attribution && uri && !photo ? (
-        <Text variant="caption" style={styles.credit}>
+        <Text variant="caption" style={[styles.credit, { top: creditTop }]}>
           © Mapbox © Maxar
         </Text>
       ) : null}
@@ -66,5 +70,15 @@ export function SpotImage({
 }
 
 const styles = StyleSheet.create({
-  credit: { position: 'absolute', right: 8, top: 6, fontSize: 9, lineHeight: 12, color: 'rgba(255,255,255,0.75)' },
+  credit: {
+    position: 'absolute',
+    right: 8,
+    fontSize: 9,
+    lineHeight: 14,
+    color: '#FFFFFF',
+    paddingHorizontal: 5,
+    borderRadius: 7,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
 });

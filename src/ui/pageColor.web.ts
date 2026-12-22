@@ -1,10 +1,17 @@
 import { useEffect } from 'react';
 
-/** Colours the page behind the app, and the browser's own bars on phones, like the app. */
-export function usePageColor(color: string) {
+import type { ThemeColors } from './theme/tokens';
+
+/** Everything the browser draws itself: the page behind the app, its own bars, scrollbars and filled-in passwords. */
+export function usePageColor(dark: boolean, { bg, surface, text }: ThemeColors) {
   useEffect(() => {
-    document.documentElement.style.backgroundColor = color;
-    document.body.style.backgroundColor = color;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
-  }, [color]);
+    const root = document.documentElement;
+    root.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    root.style.colorScheme = dark ? 'dark' : 'light';
+    // Used by the autofill rule in public/index.html.
+    root.style.setProperty('--field', surface);
+    root.style.setProperty('--field-text', text);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
+  }, [dark, bg, surface, text]);
 }

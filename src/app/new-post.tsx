@@ -105,7 +105,7 @@ export default function NewPostScreen() {
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         {photo ? (
-          <Animated.View entering={ZoomIn.springify().damping(16)}>
+          <Animated.View entering={ZoomIn.springify()}>
             <Image source={{ uri: photo }} style={[styles.photo, { borderRadius: theme.radii.lg }]} contentFit="cover" />
             <View style={styles.photoActions}>
               {photos.length < MAX_PHOTOS ? (

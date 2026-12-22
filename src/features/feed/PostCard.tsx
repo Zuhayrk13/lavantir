@@ -154,7 +154,7 @@ export function PostCard({ post, spot }: { post: FeedPost; spot: Spot | undefine
   }));
 
   const pop = () => {
-    heart.set(withSequence(withSpring(1.35, { damping: 6 }), withSpring(1)));
+    heart.set(withSequence(withSpring(1.35, { mass: 1, damping: 10, stiffness: 300 }), withSpring(1, { mass: 1, damping: 12, stiffness: 250 })));
   };
   const toggle = () => {
     haptics.light();
@@ -162,7 +162,7 @@ export function PostCard({ post, spot }: { post: FeedPost; spot: Spot | undefine
     liked.toggle(post.id);
   };
   const doubleTapLike = () => {
-    burst.set(withSequence(withSpring(1, { damping: 9 }), withDelay(450, withTiming(0, { duration: 250 }))));
+    burst.set(withSequence(withSpring(1, { mass: 1, damping: 12, stiffness: 220 }), withDelay(450, withTiming(0, { duration: 250 }))));
     if (!isLiked) {
       haptics.light();
       pop();
@@ -181,7 +181,7 @@ export function PostCard({ post, spot }: { post: FeedPost; spot: Spot | undefine
           <Avatar user={post.author} size={38} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text variant="heading" style={{ fontSize: 15 }} onPress={openAuthor}>
+          <Text variant="heading" numberOfLines={1} style={{ fontSize: 15 }} onPress={openAuthor}>
             {post.author.displayName}
           </Text>
           <Pressable onPress={openSpot} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>

@@ -29,7 +29,8 @@ export function ReasonSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={close} accessibilityLabel="Cancel" />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={close} accessibilityLabel="Cancel" />
+        <View style={{ flex: 1 }} pointerEvents="none" />
         <View style={[styles.sheet, COLUMN, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 16 }]}>
           <Text variant="heading">{title}</Text>
           <Text variant="caption" color="textMuted">

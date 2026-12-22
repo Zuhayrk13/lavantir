@@ -1,12 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 
-import { Text, useTheme } from '@/ui';
+import { darkEnoughForWhite, Glass, Text, useTheme } from '@/ui';
 import { FLOATING } from '@/ui/layout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -22,10 +21,10 @@ function TabItem({ name, focused, onPress }: { name: string; focused: boolean; o
   const theme = useTheme();
   const tab = TABS[name] ?? { label: name, icon: 'ellipse-outline', active: 'ellipse' };
   const pill = useAnimatedStyle(() => ({
-    opacity: withSpring(focused ? 1 : 0),
-    transform: [{ scale: withSpring(focused ? 1 : 0.6, { damping: 14 }) }],
+    opacity: withTiming(focused ? 1 : 0, { duration: 180 }),
+    transform: [{ scale: withSpring(focused ? 1 : 0.6, { mass: 1, damping: 16, stiffness: 220 }) }],
   }));
-  const color = focused ? theme.colors.primary : theme.colors.textMuted;
+  const color = !focused ? theme.colors.textMuted : theme.dark ? theme.colors.primary : darkEnoughForWhite(theme.colors.primary, 6.5);
   return (
     <Pressable
       accessibilityRole="tab"
@@ -46,10 +45,7 @@ export function FloatingTabBar({ state, navigateToTab, insets }: BottomTabBarPro
   const theme = useTheme();
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
-      <BlurView
-        intensity={80}
-        tint={theme.dark ? 'dark' : 'light'}
-        style={[styles.bar, FLOATING, { borderColor: theme.colors.border, borderRadius: theme.radii.pill }]}>
+      <Glass style={[styles.bar, FLOATING, { borderRadius: theme.radii.pill }]}>
         {state.routes.map((route, i) => (
           <TabItem
             key={route.key}
@@ -61,7 +57,7 @@ export function FloatingTabBar({ state, navigateToTab, insets }: BottomTabBarPro
             }}
           />
         ))}
-      </BlurView>
+      </Glass>
     </View>
   );
 }

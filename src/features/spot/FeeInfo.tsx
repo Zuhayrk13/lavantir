@@ -30,6 +30,8 @@ export function FeeNotice({ spot }: { spot: Spot }) {
   const theme = useTheme();
   const fee = spot.entryFee ?? 'unknown';
   if (fee === 'free' && !spot.feeNote) return null;
+  // Some imported notes only repeat the title.
+  const note = spot.feeNote?.replace(/^There may be an entry fee\.\s*(Check before you go\.)?$/, '');
   const color = fee === 'paid' ? theme.colors.accent : fee === 'free' ? theme.colors.primary : theme.colors.textMuted;
   return (
     <View
@@ -41,7 +43,7 @@ export function FeeNotice({ spot }: { spot: Spot }) {
           {fee === 'paid' ? 'This place has an entry fee' : fee === 'free' ? 'Free entry' : 'There may be an entry fee'}
         </Text>
         <Text variant="caption" color="textMuted">
-          {spot.feeNote ?? 'Check the price and opening hours before you go.'}
+          {note || 'Check the price and opening hours before you go.'}
         </Text>
       </View>
     </View>

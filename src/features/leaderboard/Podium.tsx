@@ -31,7 +31,7 @@ export function Podium({ entries, myId }: { entries: LeaderboardEntry[]; myId?: 
               {mine ? 'You' : e.user.displayName}
             </Text>
             <Text variant="caption" color="textMuted">
-              {e.discoveredCount} spots
+              {e.discoveredCount} {e.discoveredCount === 1 ? 'spot' : 'spots'}
             </Text>
             <View style={[styles.block, { height: HEIGHTS[i], backgroundColor: i === 0 ? palette.lagoonDeep : theme.colors.surfaceElevated }]}>
               <Text variant="title" style={{ color: i === 0 ? '#fff' : theme.colors.text }}>

@@ -103,7 +103,7 @@ export function SpotSheet({
               state === 'in-range' || canCheckIn ? (
                 <Ionicons name="sparkles" size={18} color={theme.colors.onPrimary} />
               ) : state === 'discovered' ? (
-                <Ionicons name="checkmark-circle" size={18} color={theme.colors.text} />
+                <Ionicons name="checkmark-circle" size={18} color={theme.colors.onPrimary} />
               ) : undefined
             }
           />

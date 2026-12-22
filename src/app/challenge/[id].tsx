@@ -207,7 +207,7 @@ function ChallengeDetail({ challenge, refresh }: { challenge: Challenge; refresh
               <Avatar user={r.user} size={36} />
               <View style={{ flex: 1 }}>
                 <Text variant="heading" numberOfLines={1} style={{ fontSize: 15 }}>
-                  {mine ? `${r.user.displayName} (you)` : r.user.displayName}
+                  {mine ? 'You' : r.user.displayName}
                 </Text>
                 <Text variant="caption" color="textMuted">
                   {r.status === 'invited'
@@ -236,7 +236,7 @@ function ChallengeDetail({ challenge, refresh }: { challenge: Challenge; refresh
               <Text variant="caption" color="textMuted">
                 Code to join
               </Text>
-              <Text variant="title" selectable>
+              <Text variant="title" selectable numberOfLines={1} style={{ fontSize: 23 }}>
                 {challenge.code}
               </Text>
             </View>

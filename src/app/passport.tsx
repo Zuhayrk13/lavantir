@@ -40,7 +40,10 @@ export default function PassportScreen() {
               <Text variant="label" style={{ color: 'rgba(255,255,255,0.75)' }}>
                 Laventir passport
               </Text>
-              <Text variant="title" numberOfLines={2} style={{ color: palette.white }}>
+              <Text
+                variant="title"
+                numberOfLines={3}
+                style={[{ color: palette.white }, (me?.displayName.length ?? 0) > 12 && { fontSize: 21, lineHeight: 26 }]}>
                 {me?.displayName}
               </Text>
               <View style={{ height: 8 }} />
@@ -56,7 +59,7 @@ export default function PassportScreen() {
             <IslandMap
               spots={spots}
               discoveredIds={discoveredIds}
-              width={Math.min(170, width * 0.42)}
+              width={Math.min(170, width * 0.37)}
               colors={{ land: 'rgba(255,255,255,0.14)', border: 'rgba(255,255,255,0.25)' }}
             />
           </LinearGradient>

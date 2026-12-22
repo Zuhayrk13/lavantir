@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -7,6 +6,7 @@ import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
+import { Glass } from './Glass';
 import { Text } from './Text';
 import { useTheme } from './theme/ThemeProvider';
 
@@ -39,16 +39,13 @@ export function ToastHost() {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', paddingTop: insets.top + 64 }]}>
       {current ? (
-        <Animated.View key={current.id} entering={FadeInUp.springify().damping(16)} exiting={FadeOutUp.duration(200)}>
-          <BlurView
-            intensity={90}
-            tint={theme.dark ? 'dark' : 'light'}
-            style={[styles.toast, { borderColor: theme.colors.border }]}>
+        <Animated.View key={current.id} entering={FadeInUp.springify()} exiting={FadeOutUp.duration(200)}>
+          <Glass style={styles.toast}>
             {current.icon ? <Ionicons name={current.icon} size={16} color={theme.colors.primary} /> : null}
             <Text variant="caption" style={{ fontSize: 14 }}>
               {current.message}
             </Text>
-          </BlurView>
+          </Glass>
         </Animated.View>
       ) : null}
     </View>

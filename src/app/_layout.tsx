@@ -7,26 +7,28 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DataProvider } from '@/data/DataProvider';
 import { usePrefs } from '@/data/prefs';
 import { useSession } from '@/data/session';
 import { RejectedUnlocks } from '@/features/sync/SyncStatus';
-import { ThemeProvider, ToastHost, useTheme } from '@/ui';
+import { Button, Text, ThemeProvider, ToastHost, useTheme } from '@/ui';
 import { AlertHost } from '@/ui/alert';
 import { COLUMN } from '@/ui/layout';
 import { usePageColor } from '@/ui/pageColor';
+import { darkTheme, lightTheme } from '@/ui/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
   const theme = useTheme();
-  usePageColor(theme.colors.bg);
+  usePageColor(theme.dark, theme.colors);
   const status = useSession((s) => s.status);
   const prefsLoaded = usePrefs((s) => s.loaded);
   const [fontsLoaded] = useFonts({
@@ -46,9 +48,16 @@ function RootStack() {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
+  // Pages without a background of their own get the navigation library's, which must follow our light or dark mode.
+  const navigationTheme = useMemo(() => {
+    const base = theme.dark ? DarkTheme : DefaultTheme;
+    const { bg, surface, text, border, primary, accent } = theme.colors;
+    return { ...base, colors: { ...base.colors, background: bg, card: surface, text, border, primary, notification: accent } };
+  }, [theme]);
+
   if (!ready) return null;
   return (
-    <>
+    <NavigationTheme value={navigationTheme}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -86,7 +95,24 @@ function RootStack() {
       {status === 'signed-in' ? <RejectedUnlocks /> : null}
       <ToastHost />
       <AlertHost />
-    </>
+    </NavigationTheme>
+  );
+}
+
+/** Instead of a blank page when something unexpected goes wrong. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const theme = useColorScheme() === 'dark' ? darkTheme : lightTheme;
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, padding: 32, backgroundColor: theme.colors.bg }}>
+      <Text variant="title" style={{ color: theme.colors.text, textAlign: 'center' }}>
+        Something went wrong
+      </Text>
+      <Text style={{ color: theme.colors.textMuted, textAlign: 'center' }}>Your places and stamps are safe. Try again to carry on.</Text>
+      <Button title="Try again" onPress={() => void retry()} />
+    </View>
   );
 }
 

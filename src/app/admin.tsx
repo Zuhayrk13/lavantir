@@ -14,7 +14,7 @@ import { CATEGORY_SINGULAR, DIFFICULTY_LABEL } from '@/lib/categories';
 import { distanceMeters, formatDistance } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
 import { spotHref } from '@/lib/routes';
-import { Button, Card, Segmented, SpotImage, Text, toast, useTheme } from '@/ui';
+import { Button, Card, EmptyScreen, Segmented, SpotImage, Text, toast, useTheme } from '@/ui';
 import { Alert } from '@/ui/alert';
 import { goBack } from '@/lib/goBack';
 
@@ -50,7 +50,6 @@ function Submitter({ id }: { id?: string }) {
 }
 
 function SpotReview({ spot, onReject }: { spot: Spot; onReject(): void }) {
-  const theme = useTheme();
   const { reviewSpot } = useAdminActions();
   return (
     <Card style={{ gap: 10 }}>
@@ -81,7 +80,6 @@ function SpotReview({ spot, onReject }: { spot: Spot; onReject(): void }) {
           title="Approve"
           onPress={() => run(reviewSpot(spot.id, true), `${spot.name} is live`)}
           style={{ flex: 1 }}
-          icon={<Ionicons name="checkmark" size={18} color={theme.colors.onPrimary} />}
         />
       </View>
     </Card>
@@ -194,13 +192,7 @@ export default function AdminScreen() {
   const [tab, setTab] = useState<Tab>('spots');
   const [rejecting, setRejecting] = useState<{ kind: 'spot' | 'restaurant'; id: string; name: string } | null>(null);
 
-  if (!me?.isAdmin) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: theme.colors.bg }}>
-        <Text>Only admins can open this page.</Text>
-      </View>
-    );
-  }
+  if (!me?.isAdmin) return <EmptyScreen message="Only admins can open this page." />;
 
   const count = (n: number | undefined) => (n ? ` (${n})` : '');
   const current = { spots, food: restaurants, reports, verify: unverified }[tab];

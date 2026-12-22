@@ -97,10 +97,10 @@ export default function LeaderboardScreen() {
               </Text>
               <Avatar user={item.user} size={38} />
               <Text variant="heading" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
-                {mine ? `${item.user.displayName} (you)` : item.user.displayName}
+                {mine ? 'You' : item.user.displayName}
               </Text>
               <Text variant="caption" color="textMuted">
-                {item.discoveredCount} spots
+                {item.discoveredCount} {item.discoveredCount === 1 ? 'spot' : 'spots'}
               </Text>
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
             </Pressable>

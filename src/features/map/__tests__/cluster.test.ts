@@ -30,3 +30,13 @@ test('tapping a group zooms in far enough to split it', () => {
   const zoom = zoomToSplit(group, 9.5);
   expect(groupPins(group.spots, zoom).length).toBeGreaterThan(1);
 });
+
+test('no two pins are drawn on top of each other, also on the tilted map', () => {
+  // A dense patch: places every ~600 m.
+  const many = Array.from({ length: 150 }, (_, i) => at(`p${i}`, 57.4 + (i % 15) * 0.0057, -20.2 - Math.floor(i / 15) * 0.0057));
+  for (const zoom of [8.5, 10, 11.5, 13]) {
+    const scale = (512 * 2 ** zoom) / 360;
+    const pins = groupPins(many, zoom).map((g) => [g.center[0] * scale, (g.center[1] * scale) / Math.cos((20.2 * Math.PI) / 180)]);
+    pins.forEach(([x, y], i) => pins.slice(i + 1).forEach(([u, v]) => expect(Math.hypot(x - u, (y - v) * 0.7)).toBeGreaterThan(54)));
+  }
+});

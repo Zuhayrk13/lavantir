@@ -15,7 +15,7 @@ import { computeBadges, explorerLevel } from '@/lib/badges';
 import { haptics } from '@/lib/haptics';
 import { spotHref } from '@/lib/routes';
 import { islandProgress } from '@/lib/progress';
-import { Avatar, Button, Card, palette, Segmented, SpotImage, Text, toast, useTheme } from '@/ui';
+import { Avatar, Button, Card, darkEnoughForWhite, EmptyScreen, palette, Segmented, SpotImage, Text, toast, useTheme } from '@/ui';
 import { useContentWidth } from '@/ui/layout';
 
 import { BadgeShelf } from './BadgeShelf';
@@ -28,7 +28,7 @@ function Stat({ value, label }: { value: number | string; label: string }) {
       <Text variant="heading" style={{ color: palette.white, fontSize: 20, fontVariant: ['tabular-nums'] }}>
         {value}
       </Text>
-      <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>
+      <Text variant="caption" style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12 }}>
         {label}
       </Text>
     </View>
@@ -77,7 +77,7 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
   const width = useContentWidth();
   const me = useSession((s) => s.user);
   const isMe = me?.id === userId;
-  const { data: other } = useUser(userId);
+  const { data: other, loading: loadingUser } = useUser(userId);
   const user: User | null | undefined = isMe ? me : other;
   const { data: stats } = useUserStats(userId);
   const { data: spots = [] } = useSpots();
@@ -98,13 +98,7 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
   const level = explorerLevel(discovered.length);
   const isFollowing = following.ids.has(userId);
 
-  if (!user) {
-    return (
-      <View style={[styles.center, { backgroundColor: theme.colors.bg }]}>
-        <Text color="textMuted">Loading…</Text>
-      </View>
-    );
-  }
+  if (!user) return <EmptyScreen loading={loadingUser} message="This person is not on Laventir any more." />;
 
   const tileWidth = (width - 40 - 12) / 2;
   const tabs: { key: Tab; label: string }[] = [
@@ -116,17 +110,20 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
   return (
     <ScrollView style={{ backgroundColor: theme.colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
       <LinearGradient
-        colors={[user.avatarColor, palette.lagoonDeep, palette.forest]}
+        colors={[darkEnoughForWhite(user.avatarColor, 4.8), palette.lagoonDeep, palette.forest]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 26, gap: 16 }}>
         {header}
-        <Animated.View entering={FadeInDown.springify().damping(16)} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <Animated.View entering={FadeInDown.springify()} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={styles.avatarRing}>
             <Avatar user={user} size={76} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text variant="title" style={{ color: palette.white }} numberOfLines={1}>
+            <Text
+              variant="title"
+              style={[{ color: palette.white }, user.displayName.length > 14 && { fontSize: 23, lineHeight: 28 }]}
+              numberOfLines={2}>
               {user.displayName}
             </Text>
             <View style={styles.level}>
@@ -266,7 +263,6 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   avatarRing: { padding: 3, borderRadius: 50, backgroundColor: 'rgba(255,255,255,0.35)' },
   level: {
     flexDirection: 'row',
@@ -276,13 +272,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(0,0,0,0.22)',
   },
   stats: {
     flexDirection: 'row',
     paddingVertical: 12,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(0,0,0,0.18)',
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

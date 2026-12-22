@@ -25,7 +25,7 @@ import { CATEGORY_SINGULAR, DIFFICULTY_LABEL, VISIT_TIME } from '@/lib/categorie
 import { userHref } from '@/lib/routes';
 import { distanceMeters, formatDistance, UNLOCK_RANGE_M } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
-import { Avatar, Button, Card, CATEGORY_ICONS, Chip, palette, SpotImage, Text, useTheme } from '@/ui';
+import { Avatar, Button, Card, CATEGORY_ICONS, Chip, EmptyScreen, palette, SpotImage, Text, useTheme } from '@/ui';
 import { goBack } from '@/lib/goBack';
 import { useContentWidth } from '@/ui/layout';
 
@@ -86,13 +86,7 @@ export default function SpotScreen() {
   const posts = feed.filter((p) => p.spotId === id);
   const { data: explorers = [] } = useSpotExplorers(id);
 
-  if (!spot) {
-    return (
-      <View style={[styles.center, { backgroundColor: theme.colors.bg }]}>
-        <Text color="textMuted">{loading ? 'Loading…' : 'This spot does not exist.'}</Text>
-      </View>
-    );
-  }
+  if (!spot) return <EmptyScreen loading={loading} message="This place does not exist, or it is not on the map any more." />;
 
   const discovered = discoveredIds.has(spot.id);
   const isSaved = saved.ids.has(spot.id);
@@ -101,7 +95,7 @@ export default function SpotScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
       <Animated.View style={[styles.hero, heroStyle]}>
-        <SpotImage spot={spot} height={HERO} width={width} radius={0} attribution shade zoom={15.6} />
+        <SpotImage spot={spot} height={HERO} width={width} radius={0} attribution creditTop={insets.top + 62} shade zoom={15.6} />
       </Animated.View>
 
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
@@ -176,10 +170,12 @@ export default function SpotScreen() {
             <Chip label={DIFFICULTY_LABEL[spot.difficulty]} tone="primary" />
             <Chip label={VISIT_TIME[spot.difficulty]} icon={<Ionicons name="time-outline" size={12} color={theme.colors.textMuted} />} />
             <FeeChip spot={spot} />
-            <Chip
-              label={`${restaurants.length} local eats nearby`}
-              icon={<Ionicons name="restaurant-outline" size={12} color={theme.colors.textMuted} />}
-            />
+            {restaurants.length ? (
+              <Chip
+                label={`${restaurants.length} local ${restaurants.length === 1 ? 'eat' : 'eats'} nearby`}
+                icon={<Ionicons name="restaurant-outline" size={12} color={theme.colors.textMuted} />}
+              />
+            ) : null}
           </View>
 
           <FeeNotice spot={spot} />
@@ -214,7 +210,11 @@ export default function SpotScreen() {
                 />
               </Card>
             ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginHorizontal: -20 }}
+                contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
                 {posts.map((p) => (
                   <Pressable
                     key={p.id}
@@ -335,7 +335,6 @@ export default function SpotScreen() {
 
 const styles = StyleSheet.create({
   suggest: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO },
   body: { padding: 20, gap: 22, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -BODY_OVERLAP },
   status: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
@@ -350,5 +349,5 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   topButtons: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
-  round: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  round: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
 });

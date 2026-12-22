@@ -31,6 +31,7 @@ export function OptionsSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close menu" />
+      <View style={{ flex: 1 }} pointerEvents="none" />
       <View style={[styles.sheet, FLOATING, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 12 }]}>
         <View style={[styles.handle, { backgroundColor: theme.colors.border }]} />
         {title ? (
@@ -65,7 +66,7 @@ export function OptionsSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
   handle: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 15 },

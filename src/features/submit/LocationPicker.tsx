@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { LngLat } from '@/data/types';
 import { prepareMapbox } from '@/features/map/config';
 import { STYLE_URLS } from '@/features/map/mapStyles';
+import { useSatellite } from '@/features/map/useSatellite';
 import { Text, useTheme } from '@/ui';
 
 /**
@@ -28,6 +29,7 @@ export function LocationPicker({
   const theme = useTheme();
   const camera = useRef<Mapbox.Camera>(null);
   const hasMap = prepareMapbox();
+  const satellite = useSatellite(true);
 
   const useMine = () => {
     if (!myLocation) return;
@@ -37,16 +39,17 @@ export function LocationPicker({
 
   return (
     <View style={[styles.wrap, { height, borderColor: theme.colors.border, borderRadius: theme.radii.lg }]}>
-      {hasMap ? (
+      {hasMap && satellite === null ? null : hasMap ? (
         <Mapbox.MapView
           style={StyleSheet.absoluteFill}
-          styleURL={STYLE_URLS.satellite}
+          styleURL={satellite ? STYLE_URLS.satellite : STYLE_URLS.standard}
           scaleBarEnabled={false}
           pitchEnabled={false}
           rotateEnabled={false}
           logoPosition={{ bottom: 6, left: 6 }}
           attributionPosition={{ bottom: 6, right: 6 }}
           onMapIdle={(state) => onChange(state.properties.center as LngLat)}>
+          {satellite ? null : <Mapbox.StyleImport id="basemap" existing config={{ lightPreset: theme.dark ? 'night' : 'day' }} />}
           <Mapbox.Camera ref={camera} defaultSettings={{ centerCoordinate: value ?? initialCenter, zoomLevel: value ? 15.5 : 10 }} />
         </Mapbox.MapView>
       ) : (

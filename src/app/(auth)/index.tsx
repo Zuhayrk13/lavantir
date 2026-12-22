@@ -45,14 +45,14 @@ export default function Welcome() {
   }));
 
   return (
-    <View style={[styles.fill, { backgroundColor: palette.forest }]}>
+    <View style={[styles.fill, { backgroundColor: palette.forest, overflow: 'hidden' }]}>
       <Animated.View style={[StyleSheet.absoluteFill, heroStyle]}>
         <LinearGradient colors={[palette.lagoon, palette.lagoonDeep, palette.forest]} style={StyleSheet.absoluteFill} />
         {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={800} /> : null}
       </Animated.View>
       <LinearGradient
-        colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(5,30,28,0.75)', 'rgba(5,30,28,0.96)']}
-        locations={[0, 0.25, 0.55, 1]}
+        colors={['rgba(3,20,22,0.62)', 'rgba(3,20,22,0.5)', 'rgba(3,20,22,0.12)', 'rgba(5,30,28,0.8)', 'rgba(5,30,28,0.96)']}
+        locations={[0, 0.24, 0.42, 0.6, 1]}
         style={StyleSheet.absoluteFill}
       />
       <View style={[styles.fill, styles.content, COLUMN, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>
@@ -92,8 +92,7 @@ export default function Welcome() {
           <Button
             title="Start exploring"
             onPress={() => router.push('/sign-up')}
-            style={{ backgroundColor: palette.white }}
-            variant="secondary"
+            variant="light"
             icon={<Ionicons name="compass" size={18} color={palette.n900} />}
           />
           <Button title="I already have an account" onPress={() => router.push('/sign-in')} variant="onImage" />

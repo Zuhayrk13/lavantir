@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthActions, useSession } from '@/data/hooks';
@@ -81,6 +81,13 @@ export default function SettingsScreen() {
 
   const appUrl = androidAppUrl();
 
+  // Without these an off switch is invisible in dark mode.
+  const switchColors = {
+    trackColor: { true: theme.colors.primary, false: theme.dark ? '#4A5555' : '#C2CACA' },
+    thumbColor: '#FFFFFF',
+    ...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : null),
+  };
+
   const toggle = (key: 'orbit' | 'haptics') => (value: boolean) => {
     prefs.set(key, value);
     if (value) haptics.select();
@@ -101,8 +108,10 @@ export default function SettingsScreen() {
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <Avatar user={user} size={52} />
               <View style={{ flex: 1 }}>
-                <Text variant="heading">{user.displayName}</Text>
-                <Text variant="caption" color="textMuted">
+                <Text variant="heading" numberOfLines={2}>
+                  {user.displayName}
+                </Text>
+                <Text variant="caption" color="textMuted" numberOfLines={1} ellipsizeMode="middle">
                   {user.email}
                 </Text>
               </View>
@@ -175,13 +184,13 @@ export default function SettingsScreen() {
             icon="sync-outline"
             title="Orbit camera"
             subtitle="Slowly circle around a spot after flying to it"
-            right={<Switch value={prefs.orbit} onValueChange={toggle('orbit')} trackColor={{ true: theme.colors.primary }} />}
+            right={<Switch value={prefs.orbit} onValueChange={toggle('orbit')} {...switchColors} />}
           />
           <Row
             icon="pulse-outline"
             title="Haptics"
             subtitle="Small vibrations when you tap"
-            right={<Switch value={prefs.haptics} onValueChange={toggle('haptics')} trackColor={{ true: theme.colors.primary }} />}
+            right={<Switch value={prefs.haptics} onValueChange={toggle('haptics')} {...switchColors} />}
             last
           />
         </Section>

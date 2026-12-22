@@ -22,7 +22,8 @@ function OpenSheet({ bottomInset, onClose, children }: SheetFrameProps) {
   const [drag, setDrag] = useState<number | null>(null);
   const start = useRef(0);
   const room = screen - bottomInset;
-  const base = room * (large ? 0.92 : 0.42);
+  // Always tall enough for the main button, also on short screens.
+  const base = large ? room * 0.92 : Math.max(room * 0.42, Math.min(252, room * 0.8));
   const height = Math.max(80, Math.min(room * 0.92, base - (drag ?? 0)));
 
   const release = () => {

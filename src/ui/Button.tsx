@@ -11,8 +11,8 @@ import { useTheme } from './theme/ThemeProvider';
 export type ButtonProps = {
   title: string;
   onPress(): void;
-  /** onImage: white outline, for photos and dark gradients in both light and dark mode. */
-  variant?: 'primary' | 'secondary' | 'ghost' | 'onImage';
+  /** For photos and dark gradients, the same in light and dark mode. onImage: white outline, light: solid white. */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'onImage' | 'light';
   icon?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
@@ -28,16 +28,16 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
   const inactive = disabled || loading;
 
   const bg =
-    variant === 'primary' ? theme.colors.primary : variant === 'secondary' ? theme.colors.surfaceElevated : 'transparent';
-  const fg = variant === 'primary' ? theme.colors.onPrimary : variant === 'onImage' ? palette.white : theme.colors.text;
+    variant === 'primary' ? theme.colors.primary : variant === 'secondary' ? theme.colors.surfaceElevated : variant === 'light' ? palette.white : 'transparent';
+  const fg = variant === 'primary' ? theme.colors.onPrimary : variant === 'onImage' ? palette.white : variant === 'light' ? palette.n900 : theme.colors.text;
 
   return (
     <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
-      onPressIn={() => scale.set(withSpring(0.96, { damping: 15, stiffness: 300 }))}
-      onPressOut={() => scale.set(withSpring(1, { damping: 12, stiffness: 250 }))}
+      onPressIn={() => scale.set(withSpring(0.96, { mass: 1, damping: 20, stiffness: 300 }))}
+      onPressOut={() => scale.set(withSpring(1, { mass: 1, damping: 16, stiffness: 250 }))}
       onPress={() => {
         haptics.light();
         onPress();
@@ -55,7 +55,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       ) : (
         <View style={styles.row}>
           {icon}
-          <Text variant="heading" style={{ color: fg, fontSize: 16 }}>
+          <Text variant="heading" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: fg, fontSize: 16, flexShrink: 1 }}>
             {title}
           </Text>
         </View>
@@ -65,6 +65,6 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: 54, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  base: { minHeight: 54, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' },
 });

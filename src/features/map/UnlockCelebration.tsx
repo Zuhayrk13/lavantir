@@ -79,7 +79,7 @@ export function UnlockCelebration({
         <Pressable style={{ flex: 1 }} onPress={onDone} accessibilityLabel="Close" />
       </Animated.View>
       <Confetti />
-      <Animated.View entering={FadeInDown.springify().damping(17).stiffness(140)} exiting={FadeOutDown.duration(220)} style={[styles.card, FLOATING]}>
+      <Animated.View entering={FadeInDown.springify()} exiting={FadeOutDown.duration(220)} style={[styles.card, FLOATING]}>
         <View style={styles.top}>
           <View style={{ width: STAMP, height: STAMP }}>
             <Animated.View style={stampStyle}>
@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
   medal: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
   // The card is paper in light and dark mode, so its colours do not follow the theme.
-  primary: { flex: 1, backgroundColor: palette.lagoonDeep, borderWidth: 0 },
+  primary: { flex: 1, paddingHorizontal: 10, backgroundColor: palette.lagoonDeep, borderWidth: 0 },
   round: { width: 54, height: 54, borderRadius: 27, borderWidth: 1.5, borderColor: '#CDBFA6', alignItems: 'center', justifyContent: 'center' },
 });

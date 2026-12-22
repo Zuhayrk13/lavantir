@@ -2,6 +2,8 @@ import type { LngLat, Spot } from '@/data/types';
 
 /** Pins closer together than this on screen are grouped, so a tap always has one clear target. */
 const GROUP_PX = 56;
+/** How much the usual tilt (about 50°) flattens the map. */
+const TILT = 0.7;
 export const MAX_GROUP_ZOOM = 17;
 
 export type PinGroup = { id: string; center: LngLat; spots: Spot[] };
@@ -15,20 +17,29 @@ function project([lng, lat]: LngLat, zoom: number): [number, number] {
   return [((lng + 180) / 360) * size, (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size];
 }
 
+/** Two pins on screen. The map is tilted, which squeezes them together from top to bottom. */
+const overlap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, (a.y - b.y) * TILT) < GROUP_PX;
+
 /** Groups places whose pins would overlap at this zoom. `keepId` (the selected place) always stays on its own. */
 export function groupPins(spots: Spot[], zoom: number, keepId?: string): PinGroup[] {
-  const groups: (PinGroup & { x: number; y: number })[] = [];
+  type Pin = { spots: Spot[]; x: number; y: number };
+  const own: Pin[] = [];
+  const groups: Pin[] = [];
+  /** A group is drawn in the middle of its places, so taking one in can make it touch another group. */
+  const add = (pin: Pin) => {
+    const i = groups.findIndex((g) => overlap(g, pin));
+    if (i < 0) return void groups.push(pin);
+    const [g] = groups.splice(i, 1);
+    const [n, m] = [g.spots.length, pin.spots.length];
+    add({ spots: [...g.spots, ...pin.spots], x: (g.x * n + pin.x * m) / (n + m), y: (g.y * n + pin.y * m) / (n + m) });
+  };
   for (const spot of spots) {
     const [x, y] = project(spot.coordinate, zoom);
-    const near =
-      spot.id === keepId
-        ? undefined
-        : groups.find((g) => g.spots[0].id !== keepId && Math.hypot(g.x - x, g.y - y) < GROUP_PX);
-    if (near) near.spots.push(spot);
-    else groups.push({ id: spot.id, center: spot.coordinate, spots: [spot], x, y });
+    if (spot.id === keepId) own.push({ spots: [spot], x, y });
+    else add({ spots: [spot], x, y });
   }
-  return groups.map(({ id, spots: members }) => ({
-    id: members.length > 1 ? `group-${id}-${members.length}` : id,
+  return [...groups, ...own].map(({ spots: members }) => ({
+    id: members.length > 1 ? `group-${members[0].id}-${members.length}` : members[0].id,
     spots: members,
     center: [
       members.reduce((sum, s) => sum + s.coordinate[0], 0) / members.length,

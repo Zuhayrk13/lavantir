@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import type { ComponentProps, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
@@ -11,7 +10,7 @@ import type { LightMode, MapStyleName } from '@/data/prefs';
 import type { Spot } from '@/data/types';
 import { CATEGORY_LABEL, CATEGORY_ORDER, type MapFilter } from '@/lib/categories';
 import { haptics } from '@/lib/haptics';
-import { CATEGORY_ICONS, SpotImage, Text, useTheme } from '@/ui';
+import { CATEGORY_ICONS, Glass, SpotImage, Text, useTheme } from '@/ui';
 import { useIsWide } from '@/ui/layout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -36,9 +35,9 @@ function Surface({ active, style, children }: { active?: boolean; style: StylePr
   const theme = useTheme();
   if (active) return <View style={[style, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}>{children}</View>;
   return (
-    <BlurView intensity={80} tint={theme.dark ? 'dark' : 'light'} style={[style, { borderColor: theme.colors.border }]}>
+    <Glass style={style}>
       {children}
-    </BlurView>
+    </Glass>
   );
 }
 
@@ -130,6 +129,7 @@ export function MapOverlay({
   showControls,
   placesHidden,
   onHidePlaces,
+  onSearching,
 }: {
   spots: Spot[];
   discoveredCount: number;
@@ -157,12 +157,20 @@ export function MapOverlay({
   /** Only the cleared areas are shown: no search, filters or place buttons. */
   placesHidden: boolean;
   onHidePlaces(): void;
+  /** Something is typed in the search bar. */
+  onSearching(on: boolean): void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const wide = useIsWide();
-  const { width } = useWindowDimensions();
-  const [query, setQuery] = useState('');
+  const { width, height } = useWindowDimensions();
+  // Browser bars and small phones leave little height: two columns, so the buttons stay clear of the search bar.
+  const short = height - controlsBottom < 6 * 46 + 5 * 10 + insets.top + 120;
+  const [query, setQueryState] = useState('');
+  const setQuery = (text: string) => {
+    setQueryState(text);
+    onSearching(!!text.trim());
+  };
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -177,21 +185,20 @@ export function MapOverlay({
       .sort((a, b) => Number(b.name.toLowerCase().includes(q)) - Number(a.name.toLowerCase().includes(q)))
       .slice(0, 6);
   }, [query, spots]);
-  const tint = theme.dark ? 'dark' : 'light';
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 8 }]}>
       {placesHidden ? null : (
         <>
           <View style={[styles.row, { paddingHorizontal: 16 }, wide && { width: 500 }]}>
-            <BlurView intensity={80} tint={tint} style={[styles.pill, styles.search, { borderColor: theme.colors.border }]}>
+            <Glass style={[styles.pill, styles.search]}>
               <Ionicons name="search" size={18} color={theme.colors.textMuted} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search places"
                 placeholderTextColor={theme.colors.textMuted}
-                style={[theme.type.body, { flex: 1, color: theme.colors.text, paddingVertical: 0 }]}
+                style={[theme.type.body, { flex: 1, minWidth: 0, color: theme.colors.text, paddingVertical: 0 }]}
                 returnKeyType="search"
               />
               {query ? (
@@ -199,23 +206,24 @@ export function MapOverlay({
                   <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
                 </Pressable>
               ) : null}
-            </BlurView>
+            </Glass>
             <Pressable
               onPress={() => router.push('/places')}
               accessibilityRole="button"
               accessibilityLabel={`${discoveredCount} of ${spots.length} places discovered. See all places by district`}>
-              <BlurView intensity={80} tint={tint} style={[styles.pill, { borderColor: theme.colors.border }]}>
+              <Glass style={styles.pill}>
                 <Ionicons name="list" size={16} color={theme.colors.primary} />
                 <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
                   {discoveredCount}/{spots.length}
                 </Text>
-              </BlurView>
+              </Glass>
             </Pressable>
           </View>
 
           {matches.length > 0 ? (
             <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={[{ paddingHorizontal: 16 }, wide && { width: 500 }]}>
-              <BlurView intensity={95} tint={tint} style={[styles.results, { borderColor: theme.colors.border }]}>
+              <View style={[styles.results, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
+                <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: Math.max(180, height - insets.top - 190) }}>
                 {matches.map((s) => (
                   <Pressable
                     key={s.id}
@@ -237,7 +245,8 @@ export function MapOverlay({
                     <Ionicons name="arrow-forward" size={16} color={theme.colors.textMuted} />
                   </Pressable>
                 ))}
-              </BlurView>
+                </ScrollView>
+              </View>
             </Animated.View>
           ) : (
             <ScrollView
@@ -266,20 +275,20 @@ export function MapOverlay({
           )}
           {resultCount === 0 && spots.length > 0 && !query ? (
             <View style={{ paddingHorizontal: 16, paddingTop: 10, alignItems: 'flex-start' }}>
-              <BlurView intensity={90} tint={tint} style={[styles.chip, { borderColor: theme.colors.border }]}>
+              <Glass style={styles.chip}>
                 <Text variant="caption">No places match these filters</Text>
-              </BlurView>
+              </Glass>
             </View>
           ) : null}
         </>
       )}
 
       <View style={{ flex: 1 }} pointerEvents="none" />
-      {showControls ? (
+      {showControls && !matches.length ? (
         <Animated.View
-          entering={FadeInRight.springify().damping(18)}
+          entering={FadeInRight.springify()}
           exiting={FadeOutRight.duration(160)}
-          style={[styles.controls, { bottom: controlsBottom }]}>
+          style={[styles.controls, short && styles.controlsShort, { bottom: controlsBottom }]}>
           <ControlButton
             icon={mapStyle === 'satellite' ? 'map-outline' : 'earth-outline'}
             label={mapStyle === 'satellite' ? 'Switch to 3D map' : 'Switch to satellite'}
@@ -326,6 +335,7 @@ const styles = StyleSheet.create({
   results: { marginTop: 8, borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, paddingVertical: 6 },
   result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
   controls: { position: 'absolute', right: 16, gap: 10 },
+  controlsShort: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', width: 2 * 46 + 10 },
   round: {
     width: 46,
     height: 46,

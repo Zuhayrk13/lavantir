@@ -48,6 +48,7 @@ import { UnlockCelebration } from './UnlockCelebration';
 import { REVEAL_DURATION_MS } from './reveal';
 import { useReveal } from './useReveal';
 import { UserPuck } from './UserPuck';
+import { useSatellite } from './useSatellite';
 import { useUserLocation } from './useUserLocation';
 
 export function MapScreen() {
@@ -76,10 +77,17 @@ function IslandMap() {
   const { data: challenges } = useMyChallenges();
   const saved = useUserList('saved');
   const location = useUserLocation();
-  const mapStyle = usePrefs((s) => s.mapStyle);
+  const chosenStyle = usePrefs((s) => s.mapStyle);
+  const satellite = useSatellite(chosenStyle === 'satellite');
+  const mapStyle = chosenStyle === 'satellite' && satellite !== true ? 'standard' : chosenStyle;
   const lightMode = usePrefs((s) => s.lightMode);
   const orbitEnabled = usePrefs((s) => s.orbit);
   const setPref = usePrefs((s) => s.set);
+  useEffect(() => {
+    if (satellite !== false) return;
+    toast('Satellite pictures are not available right now', 'cloud-offline-outline');
+    setPref('mapStyle', 'standard');
+  }, [satellite, setPref]);
   const [selected, setSelected] = useState<Spot | null>(null);
   const [celebrating, setCelebrating] = useState<{ spot: Spot; badges: Badge[]; district?: string; waiting: boolean } | null>(null);
   const [filter, setFilter] = useState<MapFilter>('all');
@@ -90,6 +98,7 @@ function IslandMap() {
   const [view, setView] = useState({ zoom: zoomStep(MIN_ZOOM), center: ISLAND_OVERVIEW.centerCoordinate });
   const [touring, setTouring] = useState(false);
   // Only the cleared areas, without any places on top.
+  const [searching, setSearching] = useState(false);
   const [placesHidden, setPlacesHidden] = useState(false);
   const { revealing, start: startReveal } = useReveal();
 
@@ -462,6 +471,8 @@ function IslandMap() {
         onTouchStart={stopIfMoving}
         {...(WEB ? { onPointerDown: stopIfMoving, onWheel: stopIfMoving } : null)}>
         <Mapbox.MapView
+          // The browser map cannot take new settings while it changes style, so there it starts afresh.
+          key={WEB ? mapStyle : 'map'}
           style={styles.fill}
           styleURL={STYLE_URLS[mapStyle]}
           scaleBarEnabled={false}
@@ -564,6 +575,7 @@ function IslandMap() {
         showControls={!selected}
         placesHidden={placesHidden}
         onHidePlaces={hidePlaces}
+        onSearching={setSearching}
         controlsBottom={tabSpace + CAROUSEL_HEIGHT + 16}
       />
       {!celebrating && !placesHidden ? <SyncStatus top={insets.top + (nearby ? 190 : 108)} /> : null}
@@ -578,7 +590,7 @@ function IslandMap() {
           bottom={tabSpace + 8}
           onShowPlaces={() => setPlacesHidden(false)}
         />
-      ) : !selected ? (
+      ) : !selected && !searching ? (
         <SpotCarousel
           // A new list starts from its first card.
           key={`${filter}-${freeOnly}-${area?.name ?? ''}`}

@@ -183,7 +183,7 @@ export default function PlanScreen() {
             </View>
 
             <Button
-              title="Open the route in Google Maps"
+              title="Open in Google Maps"
               onPress={() => Linking.openURL(mapsUrl(plan.stops.map((s) => s.spot)))}
               icon={<Ionicons name="navigate" size={18} color={theme.colors.onPrimary} />}
             />
@@ -244,7 +244,7 @@ function Stop({ stop: { spot, visitMinutes }, number, at, saved }: { stop: PlanS
           </View>
           <Text variant="caption" color="textMuted">
             Around {at} · stay {duration(visitMinutes)}
-            {spot.entryFee === 'paid' ? ' · entry fee' : ''}
+            {spot.entryFee === 'paid' ? ' ·\u00a0entry\u00a0fee' : ''}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />

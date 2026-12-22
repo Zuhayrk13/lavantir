@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import type { Badge } from '@/lib/badges';
 import { haptics } from '@/lib/haptics';
-import { Card, Text, useTheme } from '@/ui';
+import { Card, darkEnoughForWhite, Text, useTheme } from '@/ui';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -30,7 +30,8 @@ export function BadgeShelf({ badges }: { badges: Badge[] }) {
           {earned}/{badges.length}
         </Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }}
+        contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }}>
         {ordered.map((b) => (
           <Pressable
             key={b.id}
@@ -45,7 +46,7 @@ export function BadgeShelf({ badges }: { badges: Badge[] }) {
               style={[
                 styles.medal,
                 b.earned
-                  ? { backgroundColor: b.color, borderColor: `${b.color}55` }
+                  ? { backgroundColor: darkEnoughForWhite(b.color, 3.2), borderColor: `${b.color}55` }
                   : { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border },
                 open?.id === b.id && { transform: [{ scale: 1.08 }] },
               ]}>

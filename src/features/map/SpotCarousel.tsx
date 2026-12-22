@@ -120,7 +120,7 @@ export const SpotCarousel = forwardRef<
               transform: [{ scale: pressed ? 0.98 : 1 }],
             },
           ]}>
-          <SpotImage spot={item} height={92} width={92} radius={16} style={{ width: 92 }} zoom={15.6} />
+          <SpotImage spot={item} height={92} width={88} radius={16} style={{ width: cardWidth < 270 ? 64 : 88 }} zoom={15.6} />
           <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
             <View style={styles.row}>
               <Ionicons name={CATEGORY_ICONS[item.category]} size={12} color={theme.colors.primary} />
@@ -153,7 +153,6 @@ export const SpotCarousel = forwardRef<
               </Text>
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
         </Pressable>
       );
     },
@@ -164,7 +163,7 @@ export const SpotCarousel = forwardRef<
 
   return (
     <Animated.View
-      entering={FadeInDown.springify().damping(18)}
+      entering={FadeInDown.springify()}
       exiting={FadeOutDown.duration(180)}
       style={[styles.wrap, { bottom }]}
       pointerEvents="box-none">

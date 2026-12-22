@@ -88,7 +88,7 @@ export default function SubmitSpotScreen() {
   if (sent) {
     return (
       <View style={[styles.done, { paddingTop: insets.top + 80, paddingBottom: insets.bottom + 24, backgroundColor: theme.colors.bg }]}>
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={[styles.doneIcon, { backgroundColor: `${theme.colors.primary}1F` }]}>
+        <Animated.View entering={ZoomIn.springify()} style={[styles.doneIcon, { backgroundColor: `${theme.colors.primary}1F` }]}>
           <Ionicons name="hourglass-outline" size={40} color={theme.colors.primary} />
         </Animated.View>
         <Text variant="title" style={{ textAlign: 'center' }}>

@@ -36,15 +36,15 @@ export function NearbyBanner({
   const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
   return (
-    <Animated.View entering={FadeInUp.springify().damping(16)} exiting={FadeOutUp.duration(200)} style={[styles.wrap, { top }]}>
+    <Animated.View entering={FadeInUp.springify()} exiting={FadeOutUp.duration(200)} style={[styles.wrap, { top }]}>
       <Animated.View style={style}>
         <Pressable onPress={onUnlock} accessibilityRole="button" accessibilityLabel={`${checkIn ? 'Check in at' : 'Unlock'} ${spot.name}`}>
-          <LinearGradient colors={[palette.lagoon, palette.lagoonDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+          <LinearGradient colors={['#0A817F', '#075B5C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
             <View style={styles.icon}>
               <Ionicons name="sparkles" size={20} color={palette.white} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text variant="label" style={{ color: 'rgba(255,255,255,0.85)', fontSize: 10, lineHeight: 12 }}>
+              <Text variant="label" style={{ color: 'rgba(255,255,255,0.95)', fontSize: 10, lineHeight: 12 }}>
                 {checkIn ? 'Counts for your challenge' : 'You are here'}
               </Text>
               <Text variant="heading" numberOfLines={1} style={{ color: palette.white, fontSize: 16 }}>

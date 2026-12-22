@@ -19,7 +19,7 @@ export function ChallengeCard({ challenge, now }: { challenge: Challenge; now: n
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Card style={[{ gap: 8 }, invited && { borderWidth: 1.5, borderColor: theme.colors.accent }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>
+          <Text variant="heading" numberOfLines={2} style={{ flex: 1 }}>
             {challenge.name}
           </Text>
           <Chip label={challengeTiming(challenge, now)} tone={phase === 'running' ? 'primary' : 'neutral'} />

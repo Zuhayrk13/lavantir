@@ -24,7 +24,7 @@ export function BackHeader({ title, modal = false, right }: { title: string; mod
         accessibilityLabel={modal ? 'Close' : 'Back'}>
         <Ionicons name={modal ? 'close' : 'chevron-back'} size={26} color={theme.colors.text} />
       </Pressable>
-      <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
+      <Text variant="heading" numberOfLines={2} style={[{ flexShrink: 1, textAlign: 'center' }, title.length > 24 && { fontSize: 15, lineHeight: 19 }]}>
         {title}
       </Text>
       <View style={{ minWidth: 26, alignItems: 'flex-end' }}>{right}</View>

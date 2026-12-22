@@ -18,7 +18,7 @@ export default function UserScreen() {
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Back"
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.24)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="chevron-back" size={22} color={palette.white} />
           </Pressable>
         </View>

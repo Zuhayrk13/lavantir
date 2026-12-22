@@ -6,6 +6,7 @@ import type { Spot } from '@/data/types';
 import { TextField } from '@/features/auth/TextField';
 import { PlaceRow } from '@/features/spot/PlaceRow';
 import { Button, useTheme } from '@/ui';
+import { COLUMN } from '@/ui/layout';
 
 /** Full-screen list to hand-pick places. */
 export function PlacePicker({
@@ -38,6 +39,7 @@ export function PlacePicker({
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: theme.colors.bg, paddingTop: insets.top + 12 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={[{ flex: 1 }, COLUMN]}>
         <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <TextField label="Choose places" value={query} onChangeText={setQuery} placeholder="Search by name or district" />
         </View>
@@ -58,6 +60,7 @@ export function PlacePicker({
         />
         <View style={{ padding: 16, paddingBottom: insets.bottom + 12 }}>
           <Button title={selected.size ? `Done · ${selected.size} chosen` : 'Done'} onPress={onClose} />
+        </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
