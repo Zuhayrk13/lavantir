@@ -1,5 +1,5 @@
 import { CATEGORY_GRADIENTS } from '@/data/mock/seed/spots';
-import { AuthError, type AdminReport, type ReportReason } from '@/data/repositories';
+import { AuthError, OfflineError, RefusedError, type AdminReport, type ReportReason } from '@/data/repositories';
 import type {
   Challenge,
   ChallengeGoal,
@@ -278,13 +278,18 @@ const FRIENDLY: [RegExp, string][] = [
   [/target_too_high/, 'The target is higher than the number of places allowed.'],
   [/no_places/, 'Choose at least one place.'],
   [/admins only/, 'Only admins can do this.'],
+  [/too_old/, 'This unlock was made too long ago. Unlocks without signal are kept for three days.'],
   [/not_signed_in|JWT/i, 'Please log in again.'],
-  [/network request failed|fetch failed/i, 'No internet connection. Please try again.'],
 ];
+
+const NO_CONNECTION = /network request failed|fetch failed|failed to fetch|request timed out|timeout/i;
+/** The database looked at the unlock and said no: sending it again cannot change that. */
+const REFUSED = /too_far|too_fast|too_old|spot_not_found/;
 
 /** An Error whose message can be shown to people. */
 export function friendlyError(error: ErrorLike): Error {
   const msg = error.message ?? '';
-  for (const [re, text] of FRIENDLY) if (re.test(msg)) return new Error(text);
+  if (NO_CONNECTION.test(msg)) return new OfflineError();
+  for (const [re, text] of FRIENDLY) if (re.test(msg)) return REFUSED.test(msg) ? new RefusedError(text) : new Error(text);
   return new Error('Something went wrong. Please try again.');
 }

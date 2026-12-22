@@ -52,6 +52,22 @@ export class AuthError extends Error {
   }
 }
 
+/** No connection: the same request can work later. */
+export class OfflineError extends Error {
+  constructor(message = 'No internet connection. Please try again.') {
+    super(message);
+    this.name = 'OfflineError';
+  }
+}
+
+/** The backend understood an unlock and said no (too far, too fast…). Trying again will not help. */
+export class RefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RefusedError';
+  }
+}
+
 export interface AuthRepository {
   current(): Promise<User | null>;
   signUp(input: { displayName: string; email: string; password: string }): Promise<User>;
@@ -92,8 +108,9 @@ export interface DiscoveryRepository {
    * Idempotent: returns the existing discovery if the spot was already discovered.
    * Being there also scores in your running challenges, even for places you already knew.
    * `at` is where the user is; the backend checks it is within 200 m of the spot.
+   * `when` is the time they were there, for unlocks sent later (ISO). Now when left out.
    */
-  discover(userId: string, spotId: string, at?: LngLat): Promise<Discovery>;
+  discover(userId: string, spotId: string, at?: LngLat, when?: string): Promise<Discovery>;
 }
 
 export interface NewPost {
@@ -239,4 +256,6 @@ export interface Repositories {
   moderation: ModerationRepository;
   admin: AdminRepository;
   challenges: ChallengeRepository;
+  /** Sends what was done without signal. Only for backends that need a connection. */
+  sync?(userId: string): Promise<void>;
 }

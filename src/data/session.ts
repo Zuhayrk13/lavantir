@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { UserListName } from './repositories';
-import type { User } from './types';
+import type { Discovery, User } from './types';
 
 type SessionState = {
   user: User | null;
@@ -48,14 +48,19 @@ export const useFeedStore = create<FeedState>((set) => ({
 
 type DiscoveryState = {
   discoveredIds: Set<string>;
-  setDiscovered(ids: string[]): void;
-  add(id: string): void;
+  /** When each place was discovered (ISO time), by place id. */
+  dates: Map<string, string>;
+  setDiscovered(discoveries: Pick<Discovery, 'spotId' | 'discoveredAt'>[]): void;
+  add(discovery: Pick<Discovery, 'spotId' | 'discoveredAt'>): void;
 };
 
 export const useDiscoveryStore = create<DiscoveryState>((set) => ({
   discoveredIds: new Set(),
-  setDiscovered: (ids) => set({ discoveredIds: new Set(ids) }),
-  add: (id) => set((s) => ({ discoveredIds: new Set(s.discoveredIds).add(id) })),
+  dates: new Map(),
+  setDiscovered: (list) =>
+    set({ discoveredIds: new Set(list.map((d) => d.spotId)), dates: new Map(list.map((d) => [d.spotId, d.discoveredAt])) }),
+  add: ({ spotId, discoveredAt }) =>
+    set((s) => ({ discoveredIds: new Set(s.discoveredIds).add(spotId), dates: new Map(s.dates).set(spotId, discoveredAt) })),
 }));
 
 type AdminState = {

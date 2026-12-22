@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { AuthError } from '@/data/repositories';
+import { AuthError, OfflineError, RefusedError } from '@/data/repositories';
 import { createSupabaseRepositories } from '@/data/supabase/supabaseRepositories';
 
 jest.mock('@/data/supabase/client', () => ({ getSupabase: () => null }));
@@ -165,4 +165,35 @@ test('deleting the account checks the password first, then removes photos, then 
   expect(files).toEqual({ avatars: [], 'spot-photos': [], 'post-photos': [] });
   expect(right.rpc).toHaveBeenCalledWith('delete_my_account');
   expect(signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+});
+
+test('an old login that cannot be renewed without signal is offline, not logged out', async () => {
+  const { client } = fakeClient();
+  client.auth.getSession = (async () => ({
+    data: { session: null }, error: { name: 'AuthRetryableFetchError', message: 'Network request failed', status: 0 },
+  })) as never;
+  await expect(createSupabaseRepositories(config, client).auth.current()).rejects.toBeInstanceOf(OfflineError);
+});
+
+test('an unlock sent later carries the time you were there', async () => {
+  const rpc = jest.fn(async () => ({ data: { user_id: 'u1', spot_id: 's1', discovered_at: 'then' }, error: null }));
+  await createSupabaseRepositories(config, fakeClient({ rpc }).client).discoveries.discover('u1', 's1', [57.4, -20.4], 'then');
+  expect(rpc).toHaveBeenCalledWith('discover_spot', { p_spot_id: 's1', p_lng: 57.4, p_lat: -20.4, p_at: 'then' });
+});
+
+test('a database without the offline update never makes the app drop an unlock', async () => {
+  const rpc = jest.fn()
+    .mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } })
+    .mockResolvedValueOnce({ data: null, error: { message: 'too_fast' } });
+  const attempt = createSupabaseRepositories(config, fakeClient({ rpc }).client).discoveries.discover('u1', 's1', [57.4, -20.4], 'then');
+  await expect(attempt).rejects.not.toBeInstanceOf(RefusedError);
+});
+
+test('no signal and a clear refusal are told apart', async () => {
+  const rpc = jest.fn()
+    .mockResolvedValueOnce({ data: null, error: { message: 'TypeError: Network request failed' } })
+    .mockResolvedValueOnce({ data: null, error: { message: 'too_far' } });
+  const { discoveries } = createSupabaseRepositories(config, fakeClient({ rpc }).client);
+  await expect(discoveries.discover('u1', 's1', [57.4, -20.4])).rejects.toBeInstanceOf(OfflineError);
+  await expect(discoveries.discover('u1', 's1', [57.4, -20.4])).rejects.toBeInstanceOf(RefusedError);
 });

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useRepositories } from './DataProvider';
+import { toast } from '@/ui/Toast';
+
+import { useSyncStore } from './offline/syncStore';
+import { OfflineError } from './repositories';
 import type { FeedQuery, NewChallenge, NewRestaurantInput, NewSpotInput, ReportReason, Repositories, UserListName } from './repositories';
 import type { FeedPost, LngLat } from './types';
 import { useAdminStore, useChallengeStore, useDiscoveryStore, useFeedStore, useListsStore, useSession } from './session';
@@ -46,7 +50,8 @@ function useAsync<T>(load: (repos: Repositories) => Promise<T>, deps: unknown[],
 
 export const useSpots = () => {
   const version = useAdminStore((s) => s.version);
-  return useAsync((r) => r.spots.list(), [version]);
+  const newer = useSyncStore((s) => s.version);
+  return useAsync((r) => r.spots.list(), [version], newer);
 };
 export const useSpot = (id: string) => useAsync((r) => r.spots.get(id), [id]);
 export const useSpotExplorers = (id: string) => {
@@ -115,24 +120,25 @@ export function useCreatePost() {
 }
 export const useLeaderboard = () => {
   const count = useDiscoveryStore((s) => s.discoveredIds.size);
-  return useAsync((r) => r.leaderboard.list(), [count]);
+  const newer = useSyncStore((s) => s.version);
+  return useAsync((r) => r.leaderboard.list(), [count], newer);
 };
 
 export function useMyDiscoveries() {
   const repos = useRepositories();
   const user = useSession((s) => s.user);
   const discoveredIds = useDiscoveryStore((s) => s.discoveredIds);
+  const dates = useDiscoveryStore((s) => s.dates);
   const add = useDiscoveryStore((s) => s.add);
   const discover = useCallback(
     async (spotId: string, at?: LngLat) => {
       if (!user) return;
-      await repos.discoveries.discover(user.id, spotId, at);
-      add(spotId);
+      add(await repos.discoveries.discover(user.id, spotId, at));
       useChallengeStore.getState().bump();
     },
     [repos, user, add],
   );
-  return { discoveredIds, discover };
+  return { discoveredIds, dates, discover };
 }
 
 /** A per-user list (saved spots, liked posts, followed users) with optimistic toggling. */
@@ -149,8 +155,10 @@ export function useUserList(name: UserListName) {
       try {
         const saved = await repos.lists.toggle(user.id, name, id);
         if (saved !== next) setHas(name, id, saved);
-      } catch {
+      } catch (e) {
         setHas(name, id, !next);
+        // Without this the heart or bookmark just jumps back, which looks broken.
+        toast(e instanceof OfflineError ? 'You are offline. Try again when you have signal.' : 'That did not work. Please try again.', 'cloud-offline');
       }
     },
     [repos, user, name, setHas],

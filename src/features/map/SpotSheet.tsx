@@ -31,6 +31,7 @@ const ACTION: Record<UnlockState, { title: string; disabled: boolean }> = {
 export function SpotSheet({
   spot,
   userLocation,
+  locating,
   scoresFor,
   onClose,
   onUnlock,
@@ -38,6 +39,8 @@ export function SpotSheet({
 }: {
   spot: Spot | null;
   userLocation: LngLat | null;
+  /** Location is allowed, so a missing position just means the GPS is still searching. */
+  locating: boolean;
   /** Names of running challenges where a visit still counts. */
   scoresFor: string[];
   onClose(): void;
@@ -61,7 +64,9 @@ export function SpotSheet({
   const canCheckIn = checkIn && !!spot && !!userLocation && isWithinUnlockRange(userLocation, spot.coordinate);
   const action = checkIn
     ? { title: canCheckIn ? 'Check in for your challenge' : `Get within ${UNLOCK_RANGE_M} m to check in`, disabled: !canCheckIn }
-    : ACTION[state];
+    : state === 'no-location' && locating
+      ? { title: 'Finding your position…', disabled: true }
+      : ACTION[state];
   const distance = spot && userLocation ? formatDistance(distanceMeters(userLocation, spot.coordinate)) : null;
 
   return (

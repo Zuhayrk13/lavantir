@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DataProvider } from '@/data/DataProvider';
 import { usePrefs } from '@/data/prefs';
 import { useSession } from '@/data/session';
+import { RejectedUnlocks } from '@/features/sync/SyncStatus';
 import { ThemeProvider, ToastHost, useTheme } from '@/ui';
 
 SplashScreen.preventAutoHideAsync();
@@ -75,6 +76,7 @@ function RootStack() {
           <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
+      {status === 'signed-in' ? <RejectedUnlocks /> : null}
       <ToastHost />
     </>
   );

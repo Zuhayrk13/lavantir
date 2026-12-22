@@ -13,6 +13,7 @@ import { challengesToScore } from '@/lib/challenges';
 import { boundsOf, buildRevealed, distanceMeters, isInMauritius, isWithinUnlockRange, MAX_REVEAL_RADIUS_M, revealRadii } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
 import { clearedPercent, districtBounds, districtProgress, DISTRICTS } from '@/lib/regions';
+import { SyncStatus } from '@/features/sync/SyncStatus';
 import { toast } from '@/ui';
 
 import {
@@ -561,6 +562,7 @@ function IslandMap() {
         onHidePlaces={hidePlaces}
         controlsBottom={tabSpace + CAROUSEL_HEIGHT + 16}
       />
+      {!celebrating && !placesHidden ? <SyncStatus top={insets.top + (nearby ? 190 : 108)} /> : null}
       {nearby && !celebrating ? (
         <NearbyBanner spot={nearby} checkIn={discoveredIds.has(nearby.id)} top={insets.top + 110} onUnlock={() => unlock(nearby)} />
       ) : null}
@@ -593,6 +595,7 @@ function IslandMap() {
       <SpotSheet
         spot={selected}
         userLocation={location.coordinate}
+        locating={location.permission === 'granted'}
         scoresFor={selected ? challengesToScore(challenges ?? [], selected.id, now).map((c) => c.name) : []}
         onClose={closeSpot}
         onUnlock={unlock}

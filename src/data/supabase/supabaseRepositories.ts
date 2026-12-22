@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 
-import { AuthError, type Repositories, type UserListName } from '@/data/repositories';
+import { AuthError, OfflineError, RefusedError, type Repositories, type UserListName } from '@/data/repositories';
 import type { Discovery, LeaderboardEntry, User } from '@/data/types';
 import { parseAuthLink } from '@/lib/authLink';
 import { compressPhoto, photoPath, readBytes } from '@/lib/upload';
@@ -137,8 +137,10 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
 
     auth: {
       async current() {
-        const { data } = await db.auth.getSession();
+        const { data, error } = await db.auth.getSession();
         const session = data.session;
+        // An old login has to be renewed online. Without signal that fails, which is not the same as being logged out.
+        if (!session && error && authErrorFrom(error).code === 'network') throw new OfflineError();
         if (!session) return null;
         return myProfile(session.user.id, session.user.email ?? '');
       },
@@ -229,11 +231,17 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
         }[];
         return rows.map((r) => ({ userId: r.user_id, spotId: r.spot_id, discoveredAt: r.discovered_at }));
       },
-      async discover(userId, spotId, at): Promise<Discovery> {
+      async discover(userId, spotId, at, when): Promise<Discovery> {
         if (!at) throw new Error('Turn on location to unlock spots.');
-        const row = must(await db.rpc('discover_spot', { p_spot_id: spotId, p_lng: at[0], p_lat: at[1] })) as {
-          user_id: string; spot_id: string; discovered_at: string;
-        };
+        const place = { p_spot_id: spotId, p_lng: at[0], p_lat: at[1] };
+        let result = await db.rpc('discover_spot', when ? { ...place, p_at: when } : place);
+        if (when && result.error?.code === 'PGRST202') {
+          // The database does not know p_at yet (migration 7 not applied): send it as a visit made now.
+          result = await db.rpc('discover_spot', place);
+          // Without the real time a "no" may be wrong, so keep the unlock and try again later.
+          if (result.error && friendlyError(result.error) instanceof RefusedError) throw new Error('Could not send this unlock yet.');
+        }
+        const row = must(result) as { user_id: string; spot_id: string; discovered_at: string };
         return { userId: row.user_id ?? userId, spotId: row.spot_id ?? spotId, discoveredAt: row.discovered_at };
       },
     },
