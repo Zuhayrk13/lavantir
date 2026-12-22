@@ -10,9 +10,12 @@ export const DISTRICTS = shapes as { name: string; rings: Position[][] }[];
 
 function inRing([lng, lat]: LngLat, ring: Position[]): boolean {
   let inside = false;
+  // Plain indexing: unpacking every point is many times slower, and this runs for thousands of them.
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [x1, y1] = ring[i];
-    const [x2, y2] = ring[j];
+    const x1 = ring[i][0];
+    const y1 = ring[i][1];
+    const x2 = ring[j][0];
+    const y2 = ring[j][1];
     if (y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) inside = !inside;
   }
   return inside;
@@ -39,16 +42,35 @@ export function regionFor(at: LngLat): string {
 }
 
 /** The main island: the biggest outline of each district. The others are islets. */
-const MAINLAND = DISTRICTS.map((d) => d.rings.reduce((a, b) => (b.length > a.length ? b : a)));
+const MAINLAND = DISTRICTS.map((d) => {
+  const ring = d.rings.reduce((a, b) => (b.length > a.length ? b : a));
+  return { ring, box: boundsOf(ring) };
+});
 /** Beaches and piers can lie just outside the border line. */
 const SHORE_M = 250;
 
-/** Whether you need a boat (or a long swim) to get there. */
+const offshore = new Map<string, boolean>();
+
+/** Whether you need a boat (or a long swim) to get there. Places do not move, so each answer is kept. */
 export function isOffshore(at: LngLat): boolean {
-  if (MAINLAND.some((ring) => inRing(at, ring))) return false;
+  const key = `${at[0]},${at[1]}`;
+  let known = offshore.get(key);
+  if (known === undefined) {
+    known = !nearMainland(at);
+    offshore.set(key, known);
+  }
+  return known;
+}
+
+function nearMainland(at: LngLat): boolean {
   const kx = 111_320 * Math.cos((at[1] * Math.PI) / 180);
   const ky = 110_574;
-  return MAINLAND.every((ring) => {
+  const margin = SHORE_M / kx;
+  const around = MAINLAND.filter(
+    ({ box: { sw, ne } }) => at[0] > sw[0] - margin && at[0] < ne[0] + margin && at[1] > sw[1] - margin && at[1] < ne[1] + margin,
+  );
+  if (around.some(({ ring }) => inRing(at, ring))) return true;
+  return around.some(({ ring }) => {
     for (let i = 1; i < ring.length; i++) {
       // Distance to this piece of coast, in metres.
       const ax = (ring[i - 1][0] - at[0]) * kx;
@@ -56,9 +78,9 @@ export function isOffshore(at: LngLat): boolean {
       const dx = (ring[i][0] - at[0]) * kx - ax;
       const dy = (ring[i][1] - at[1]) * ky - ay;
       const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
-      if (Math.hypot(ax + t * dx, ay + t * dy) <= SHORE_M) return false;
+      if (Math.hypot(ax + t * dx, ay + t * dy) <= SHORE_M) return true;
     }
-    return true;
+    return false;
   });
 }
 
