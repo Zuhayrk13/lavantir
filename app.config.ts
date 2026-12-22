@@ -10,16 +10,16 @@ const config: ExpoConfig = {
   slug: 'laventir',
   // Updates only reach builds with the same version. Raise it whenever native code changes
   // (a new native package, permission, icon or plugin), then make new builds.
-  version: '1.1.0',
+  version: '1.2.0',
   runtimeVersion: { policy: 'appVersion' },
   updates: { url: `https://u.expo.dev/${PROJECT_ID}` },
   orientation: 'portrait',
+  // Drawn from the real shape of the island, like the app itself.
   icon: './assets/images/icon.png',
   scheme: 'laventir',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: APP_ID,
-    icon: './assets/expo.icon',
     infoPlist: {
       NSLocationWhenInUseUsageDescription: 'Laventir uses your location to unlock spots you visit.',
     },
@@ -31,7 +31,7 @@ const config: ExpoConfig = {
     // Drawing over other apps is only needed by the developer tools.
     blockedPermissions: IS_DEV ? [] : ['android.permission.SYSTEM_ALERT_WINDOW'],
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#0B8B88',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -59,7 +59,7 @@ const config: ExpoConfig = {
     ],
     [
       'expo-splash-screen',
-      { backgroundColor: '#0FB5AE', image: './assets/images/splash-icon.png', imageWidth: 76 },
+      { backgroundColor: '#0B8B88', image: './assets/images/splash-icon.png', imageWidth: 180 },
     ],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },

@@ -57,8 +57,12 @@ npx supabase db push --remote --include-seed
 This creates the tables, security rules, photo storage and all the places. `--remote` matters: without
 it, recent versions of the tool look for a database on your own computer.
 
+**Already set up before version 1.2?** Run the same command again. It only adds what is new: step 7 lets
+the app send unlocks that were made without signal, with the time people were really there. Until you do,
+those unlocks still arrive, but count as made at the moment the phone got signal back.
+
 **If a command doesn't work,** do it by hand instead. In the dashboard, open **SQL Editor**. Paste
-and run each file from `supabase/migrations/` in order of their number (`…01_core` to `…06_security`),
+and run each file from `supabase/migrations/` in order of their number (`…01_core` to `…07_offline_unlocks`),
 then `supabase/seed/places.sql`.
 
 Do not run `supabase config push`. The settings in `supabase/config.jsonc` are for local testing and

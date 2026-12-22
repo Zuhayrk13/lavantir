@@ -62,6 +62,42 @@ test('opening the app without signal keeps you logged in, with your places', asy
   expect(useSyncStore.getState().offline).toBe(true);
 });
 
+test('log in at home, close the app, open it for the first time in the gorges: still logged in', async () => {
+  const { inner, net } = backend();
+  inner.auth.signIn = async () => me;
+  await reopen(inner).auth.signIn({ email: 'me@x.com', password: 'password1' });
+  net.online = false;
+  expect(await reopen(inner).auth.current()).toEqual(me);
+});
+
+test('one bar of signal: sending that hangs never blocks the next unlock', async () => {
+  const { inner, net } = backend();
+  net.online = false;
+  const r = withOffline(inner, { patienceMs: 20, unlockPatienceMs: 40 });
+  await r.discoveries.discover('u1', 'gris-gris', HERE);
+  net.online = true;
+  net.slow = true;
+  const sending = r.sync('u1');
+  await r.discoveries.discover('u1', 'le-pouce', HERE);
+  expect(useSyncStore.getState().pending).toBe(2);
+  await sending;
+  expect(useSyncStore.getState()).toMatchObject({ pending: 2, offline: true });
+});
+
+test('deleting the account leaves no trace of where you were, and keeps the unlocks of others', async () => {
+  const { inner, net } = backend();
+  inner.auth.deleteAccount = async () => {};
+  const r = reopen(inner);
+  await r.auth.current();
+  net.online = false;
+  await r.discoveries.discover('u1', 'gris-gris', HERE);
+  await r.discoveries.discover('u2', 'le-pouce', HERE);
+  await r.auth.deleteAccount!('me@x.com', 'password1');
+  const stored = JSON.stringify(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
+  expect(stored).not.toContain('u1');
+  expect(stored).toContain('u2');
+});
+
 test('without signal and nothing saved, the error comes through', async () => {
   const { inner, net } = backend();
   net.online = false;

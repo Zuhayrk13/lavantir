@@ -7,7 +7,10 @@ Mauritius, and the only way to colour it in is to go to the spots in person.
 ## What's in the app
 
 - A 3D map of Mauritius that starts grey and colours in around every spot you discover in person (GPS, within 200 m, checked by the database)
-- Spot pages with photos, nearby small local restaurants, and who else discovered it
+- **Works without signal:** you stay logged in with your places, and unlocks are kept on the phone and sent later
+- **Passport:** a dated stamp for every place, and pictures of your island to share
+- **Plan my day:** a round trip of new places that fits the time you have and ends before sunset
+- Spot pages with photos, safety tips for hikes and waterfalls, nearby small local restaurants, and who else discovered it
 - **Add a spot:** anyone can send a new place (with 1–3 photos). An admin approves it before it appears. Adding doesn't count as discovering.
 - **Suggest a restaurant** near any spot, also approved by an admin
 - **Feed:** post spots you discovered (up to 4 photos), with Following / Everyone tabs, likes and follows

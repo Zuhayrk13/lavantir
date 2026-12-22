@@ -4,6 +4,7 @@ export const palette = {
   sand: '#F4E7D3',
   forest: '#1F5C46',
   coral: '#FF6F59',
+  coralDeep: '#C93C26',
   white: '#FFFFFF',
   n50: '#F7F8F8',
   n100: '#EEF0F0',
@@ -67,7 +68,8 @@ export const lightTheme: Theme = {
     textMuted: palette.n600,
     primary: palette.lagoonDeep,
     onPrimary: palette.white,
-    accent: palette.coral,
+    // Error messages and fees are written in this colour: plain coral is too pale to read on white.
+    accent: palette.coralDeep,
     border: palette.n200,
     fog: '#7F8C96',
   },

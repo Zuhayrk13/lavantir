@@ -35,7 +35,7 @@ function within<T>(ms: number, work: Promise<T>, instead: () => T): Promise<T> {
  */
 export function withOffline(
   inner: Repositories,
-  { patienceMs = 2500, unlockPatienceMs = 10_000 }: { patienceMs?: number; unlockPatienceMs?: number } = {},
+  { patienceMs = 2500, unlockPatienceMs = 7000 }: { patienceMs?: number; unlockPatienceMs?: number } = {},
 ): Repositories & { sync(userId: string): Promise<void> } {
   const sync = useSyncStore;
   const online = () => sync.getState().offline && sync.setState({ offline: false });
@@ -103,11 +103,21 @@ export function withOffline(
     return run;
   };
   const pending = () => readJson<PendingUnlock[]>(PENDING, []);
-  async function savePending(userId: string, all: PendingUnlock[]) {
-    if (all.length) await writeJson(PENDING, all);
-    else await removeKey(PENDING);
-    sync.setState({ pending: all.filter((p) => p.userId === userId).length });
-  }
+  /** Changes the waiting unlocks. `userId`: whose number the app shows. */
+  const changePending = (userId: string, change: (all: PendingUnlock[]) => PendingUnlock[]) =>
+    inTurn(async () => {
+      const all = change(await pending());
+      if (all.length) await writeJson(PENDING, all);
+      else await removeKey(PENDING);
+      sync.setState({ pending: all.filter((p) => p.userId === userId).length });
+      return all;
+    });
+
+  /** Never waits forever: with one bar of signal a request can hang for minutes. */
+  const send = (...args: Parameters<Repositories['discoveries']['discover']>) =>
+    within(unlockPatienceMs, inner.discoveries.discover(...args), () => {
+      throw new OfflineError();
+    });
 
   const discoveriesKey = (userId: string) => `${userId}:discoveries`;
   async function remember(d: Discovery) {
@@ -125,7 +135,7 @@ export function withOffline(
     let sent = 0;
     for (const p of mine) {
       try {
-        await remember(await inner.discoveries.discover(userId, p.spotId, p.at, p.discoveredAt));
+        await remember(await send(userId, p.spotId, p.at, p.discoveredAt));
         online();
         sent++;
       } catch (e) {
@@ -137,15 +147,23 @@ export function withOffline(
         refused.push(p.spotId);
         message = e.message;
       }
-      await savePending(userId, (await pending()).filter((x) => !(x.userId === userId && x.spotId === p.spotId)));
+      await changePending(userId, (all) => all.filter((x) => !(x.userId === userId && x.spotId === p.spotId)));
     }
     if (refused.length) sync.setState({ rejected: { spotIds: refused, message } });
     if (sent || refused.length) sync.getState().bump();
   }
 
+  let sending: Promise<void> | null = null;
+  const signedIn = async (user: User) => {
+    await forget();
+    // Saved right away, so the very next start can already be without signal.
+    await writeJson(`${CACHE}me`, { v: user });
+    return user;
+  };
+
   return {
     ...inner,
-    sync: (userId) => inTurn(() => sendPending(userId)),
+    sync: (userId) => (sending ??= sendPending(userId).finally(() => (sending = null))),
 
     auth: {
       ...inner.auth,
@@ -154,16 +172,13 @@ export function withOffline(
         if (!user) await forget();
         return user;
       },
-      signIn: async (input) => {
-        const user = await inner.auth.signIn(input);
-        await forget();
-        return user;
-      },
-      signUp: async (input) => {
-        const user = await inner.auth.signUp(input);
-        await forget();
-        return user;
-      },
+      signIn: async (input) => signedIn(await inner.auth.signIn(input)),
+      signUp: async (input) => signedIn(await inner.auth.signUp(input)),
+      completeFromLink: inner.auth.completeFromLink && (async (url) => {
+        const result = await inner.auth.completeFromLink!(url);
+        await signedIn(result.user);
+        return result;
+      }),
       signOut: async () => {
         await inner.auth.signOut();
         await forget();
@@ -179,9 +194,11 @@ export function withOffline(
         return user;
       },
       deleteAccount: inner.auth.deleteAccount && (async (email, password) => {
+        const me = (await readJson<{ v: User | null } | null>(`${CACHE}me`, null))?.v?.id;
         await inner.auth.deleteAccount!(email, password);
         await forget();
-        await removeKey(PENDING);
+        // Unlocks say where someone was. Others who use this phone keep theirs.
+        if (me) await changePending(me, (all) => all.filter((p) => p.userId !== me));
       }),
       subscribe: inner.auth.subscribe && ((listener) =>
         inner.auth.subscribe!((signedIn) => {
@@ -232,23 +249,20 @@ export function withOffline(
       async discover(userId, spotId, at) {
         const seen = new Date().toISOString();
         try {
-          const d = await within(unlockPatienceMs, inner.discoveries.discover(userId, spotId, at), () => {
-            throw new OfflineError();
-          });
+          const d = await send(userId, spotId, at);
           online();
           await remember(d);
           return d;
         } catch (e) {
           failed(e);
           if (!(e instanceof OfflineError) || !at) throw e;
-          return inTurn(async () => {
-            const all = await pending();
-            const before = all.find((p) => p.userId === userId && p.spotId === spotId);
-            const unlock = before ?? { userId, spotId, discoveredAt: seen, at };
-            if (!before) await savePending(userId, [...all, unlock]);
-            const { at: _at, ...d } = unlock;
-            return d;
-          });
+          const isThis = (p: PendingUnlock) => p.userId === userId && p.spotId === spotId;
+          // Unlocked twice without signal: the first visit counts.
+          const all = await changePending(userId, (list) =>
+            list.some(isThis) ? list : [...list, { userId, spotId, discoveredAt: seen, at }],
+          );
+          const { at: _at, ...d } = all.find(isThis)!;
+          return d;
         }
       },
     },
