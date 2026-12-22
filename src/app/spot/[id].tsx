@@ -14,6 +14,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFeed, useMyDiscoveries, useRestaurants, useSession, useSpot, useSpotExplorers, useSpots, useUserList } from '@/data/hooks';
+import { PAPER, Stamp, stampDate } from '@/features/island/Stamp';
 import { RestaurantRow } from '@/features/map/RestaurantRow';
 import { useUserLocation } from '@/features/map/useUserLocation';
 import { FeeChip, FeeNotice } from '@/features/spot/FeeInfo';
@@ -26,6 +27,8 @@ import { haptics } from '@/lib/haptics';
 import { Avatar, Button, Card, CATEGORY_ICONS, Chip, palette, SpotImage, Text, useTheme } from '@/ui';
 
 const HERO = 400;
+/** How far the page slides over the picture. The title has to stay above it. */
+const BODY_OVERLAP = 24;
 
 function RoundButton({ icon, label, onPress, color }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; onPress(): void; color?: string }) {
   return (
@@ -47,7 +50,8 @@ export default function SpotScreen() {
   const { data: restaurants = [] } = useRestaurants(id);
   const { data: feed = [] } = useFeed({ spotId: id });
   const isAdmin = useSession((s) => s.user?.isAdmin ?? false);
-  const { discoveredIds } = useMyDiscoveries();
+  const { discoveredIds, dates } = useMyDiscoveries();
+  const foundOn = dates.get(id);
   const saved = useUserList('saved');
   const location = useUserLocation();
   const scrollY = useSharedValue(0);
@@ -98,7 +102,7 @@ export default function SpotScreen() {
       </Animated.View>
 
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
-        <View style={{ height: HERO, justifyContent: 'flex-end', padding: 20, gap: 4 }}>
+        <View style={{ height: HERO, justifyContent: 'flex-end', padding: 20, paddingBottom: BODY_OVERLAP + 14, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name={CATEGORY_ICONS[spot.category]} size={14} color={palette.white} />
             <Text variant="label" style={{ color: palette.white }}>
@@ -112,24 +116,24 @@ export default function SpotScreen() {
 
         <View style={[styles.body, { backgroundColor: theme.colors.bg }]}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View
-              style={[
-                styles.status,
-                { backgroundColor: discovered ? `${theme.colors.primary}22` : `${theme.colors.textMuted}22` },
-              ]}>
-              <Ionicons
-                name={discovered ? 'checkmark-circle' : 'lock-closed'}
-                size={22}
-                color={discovered ? theme.colors.primary : theme.colors.textMuted}
-              />
-            </View>
+            {foundOn ? (
+              <View style={{ backgroundColor: PAPER, borderRadius: 18, padding: 4 }}>
+                <Stamp spot={spot} date={foundOn} size={76} />
+              </View>
+            ) : (
+              <View style={[styles.status, { backgroundColor: `${theme.colors.textMuted}22` }]}>
+                <Ionicons name={discovered ? 'checkmark-circle' : 'lock-closed'} size={22} color={theme.colors.textMuted} />
+              </View>
+            )}
             <View style={{ flex: 1 }}>
               <Text variant="heading" style={{ fontSize: 16 }}>
                 {discovered ? 'You discovered this spot' : 'Not discovered yet'}
               </Text>
               <Text variant="caption" color="textMuted">
                 {discovered
-                  ? 'It is in colour on your map.'
+                  ? foundOn
+                    ? `On ${stampDate(foundOn)}. It is in colour on your map.`
+                    : 'It is in colour on your map.'
                   : distance != null
                     ? `${formatDistance(distance)} away. Get within ${UNLOCK_RANGE_M} m to unlock it.`
                     : `Go there and get within ${UNLOCK_RANGE_M} m to unlock it.`}
@@ -329,7 +333,7 @@ const styles = StyleSheet.create({
   suggest: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   hero: { position: 'absolute', top: 0, left: 0, right: 0, height: HERO },
-  body: { padding: 20, gap: 22, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -24 },
+  body: { padding: 20, gap: 22, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -BODY_OVERLAP },
   status: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bar: {

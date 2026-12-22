@@ -1,9 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import * as Haptics from 'expo-haptics';
+
+import { usePrefs } from '@/data/prefs';
 import { Button } from '@/ui/Button';
 import { ThemeProvider } from '@/ui/theme/ThemeProvider';
 
-jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
+jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(async () => {}), ImpactFeedbackStyle: { Light: 'light' } }));
+
+beforeEach(() => jest.clearAllMocks());
 
 const renderButton = (props: Partial<Parameters<typeof Button>[0]> = {}) => {
   const onPress = jest.fn();
@@ -35,4 +40,15 @@ test('shows a spinner while loading', async () => {
   const { result } = renderButton({ loading: true });
   await result;
   expect(screen.getByTestId('button-spinner')).toBeTruthy();
+});
+
+test('the haptics setting also applies to buttons', async () => {
+  usePrefs.setState({ haptics: false });
+  const { result } = renderButton();
+  await result;
+  await fireEvent.press(screen.getByText('Unlock this spot'));
+  expect(Haptics.impactAsync).not.toHaveBeenCalled();
+  usePrefs.setState({ haptics: true });
+  await fireEvent.press(screen.getByText('Unlock this spot'));
+  expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
 });

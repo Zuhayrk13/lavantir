@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFeed, useMyDiscoveries, useSession, useSpots, useUser, useUserList, useUserStats } from '@/data/hooks';
 import type { FeedPost, Spot, User } from '@/data/types';
+import { IslandMap } from '@/features/island/IslandMap';
 import { SpotTile } from '@/features/spot/SpotTile';
 import { computeBadges, explorerLevel } from '@/lib/badges';
 import { haptics } from '@/lib/haptics';
@@ -17,7 +18,6 @@ import { islandProgress } from '@/lib/progress';
 import { Avatar, Button, Card, palette, Segmented, SpotImage, Text, toast, useTheme } from '@/ui';
 
 import { BadgeShelf } from './BadgeShelf';
-import { ProgressRing } from './ProgressRing';
 
 type Tab = 'discoveries' | 'posts' | 'saved';
 
@@ -41,7 +41,7 @@ function PostGrid({ posts, spots, width }: { posts: FeedPost[]; spots: Spot[]; w
       {posts.map((p, i) => {
         const spot = spots.find((s) => s.id === p.spotId);
         return (
-          <Animated.View key={p.id} entering={FadeIn.delay(i * 40)}>
+          <Animated.View key={p.id} entering={FadeIn.delay(Math.min(i, 9) * 40)}>
             <Pressable onPress={() => spot && router.push(spotHref(spot.id))}>
               {p.imageUris?.[0] ? (
                 <Image source={{ uri: p.imageUris[0] }} style={{ width: size, height: size }} contentFit="cover" />
@@ -154,17 +154,15 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
             />
             <Button
               title="Share"
-              variant="ghost"
-              onPress={() => router.push('/new-post')}
-              style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' }}
-              icon={<Ionicons name="camera-outline" size={18} color={palette.white} />}
+              variant="onImage"
+              onPress={() => router.push('/share')}
+              icon={<Ionicons name="share-outline" size={18} color={palette.white} />}
             />
           </View>
         ) : (
           <Button
             title={isFollowing ? 'Following' : 'Follow'}
-            variant={isFollowing ? 'ghost' : 'secondary'}
-            style={isFollowing ? { borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' } : undefined}
+            variant={isFollowing ? 'onImage' : 'secondary'}
             onPress={() => {
               haptics.medium();
               following.toggle(userId);
@@ -182,9 +180,17 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
       </LinearGradient>
 
       <View style={{ padding: 20, gap: 22 }}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <ProgressRing percent={islandProgress(discovered.length, spots.length)} size={104} stroke={10} />
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <IslandMap
+            spots={spots}
+            discoveredIds={discoveredIds}
+            width={118}
+            colors={theme.dark ? { land: '#2C3535', border: '#3D4848' } : { land: '#D9DEDD', border: '#C2CACA' }}
+          />
           <View style={{ flex: 1, gap: 4 }}>
+            <Text variant="display" color="primary" style={{ fontSize: 34, lineHeight: 40 }}>
+              {islandProgress(discovered.length, spots.length)}%
+            </Text>
             <Text variant="heading">{isMe ? 'Your Mauritius' : `${user.displayName.split(' ')[0]}'s Mauritius`}</Text>
             <Text variant="caption" color="textMuted">
               {discovered.length} of {spots.length} spots discovered.
@@ -194,12 +200,22 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
         </Card>
 
         {isMe ? (
-          <Button
-            title="Places by district"
-            variant="secondary"
-            onPress={() => router.push('/places')}
-            icon={<Ionicons name="list" size={18} color={theme.colors.text} />}
-          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button
+              title="Passport"
+              variant="secondary"
+              style={{ flex: 1, paddingHorizontal: 12 }}
+              onPress={() => router.push('/passport')}
+              icon={<Ionicons name="book-outline" size={18} color={theme.colors.text} />}
+            />
+            <Button
+              title="Districts"
+              variant="secondary"
+              style={{ flex: 1, paddingHorizontal: 12 }}
+              onPress={() => router.push('/places')}
+              icon={<Ionicons name="list" size={18} color={theme.colors.text} />}
+            />
+          </View>
         ) : null}
 
         <BadgeShelf badges={badges} />
@@ -216,7 +232,7 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
           ) : (
             <View style={styles.grid}>
               {discovered.map((s, i) => (
-                <Animated.View key={s.id} entering={FadeIn.delay(i * 50)}>
+                <Animated.View key={s.id} entering={FadeIn.delay(Math.min(i, 9) * 50)}>
                   <SpotTile spot={s} width={tileWidth} height={140} />
                 </Animated.View>
               ))}
@@ -237,7 +253,7 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
         ) : (
           <View style={styles.grid}>
             {savedSpots.map((s, i) => (
-              <Animated.View key={s.id} entering={FadeIn.delay(i * 50)}>
+              <Animated.View key={s.id} entering={FadeIn.delay(Math.min(i, 9) * 50)}>
                 <SpotTile spot={s} width={tileWidth} height={140} discovered={mine.discoveredIds.has(s.id)} />
               </Animated.View>
             ))}

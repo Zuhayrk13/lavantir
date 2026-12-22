@@ -1,15 +1,18 @@
-import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { haptics } from '@/lib/haptics';
+
 import { Text } from './Text';
+import { palette } from './theme/tokens';
 import { useTheme } from './theme/ThemeProvider';
 
 export type ButtonProps = {
   title: string;
   onPress(): void;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  /** onImage: white outline, for photos and dark gradients in both light and dark mode. */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'onImage';
   icon?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
@@ -26,7 +29,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
 
   const bg =
     variant === 'primary' ? theme.colors.primary : variant === 'secondary' ? theme.colors.surfaceElevated : 'transparent';
-  const fg = variant === 'primary' ? theme.colors.onPrimary : theme.colors.text;
+  const fg = variant === 'primary' ? theme.colors.onPrimary : variant === 'onImage' ? palette.white : theme.colors.text;
 
   return (
     <AnimatedPressable
@@ -36,13 +39,14 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       onPressIn={() => scale.set(withSpring(0.96, { damping: 15, stiffness: 300 }))}
       onPressOut={() => scale.set(withSpring(1, { damping: 12, stiffness: 250 }))}
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        haptics.light();
         onPress();
       }}
       style={[
         styles.base,
         { backgroundColor: bg, borderRadius: theme.radii.pill, opacity: disabled ? 0.5 : 1 },
         variant === 'secondary' && { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
+        variant === 'onImage' && { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)' },
         animated,
         style,
       ]}>

@@ -93,7 +93,7 @@ export default function Welcome() {
             variant="secondary"
             icon={<Ionicons name="compass" size={18} color={palette.n900} />}
           />
-          <Button title="I already have an account" onPress={() => router.push('/sign-in')} variant="ghost" style={styles.ghost} />
+          <Button title="I already have an account" onPress={() => router.push('/sign-in')} variant="onImage" />
         </Animated.View>
       </View>
     </View>
@@ -115,5 +115,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ghost: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
 });

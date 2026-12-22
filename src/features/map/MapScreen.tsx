@@ -5,6 +5,7 @@ import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMyChallenges, useMyDiscoveries, useSpots, useUserList } from '@/data/hooks';
+import { useSyncStore } from '@/data/offline/syncStore';
 import { usePrefs } from '@/data/prefs';
 import type { Spot } from '@/data/types';
 import { computeBadges, type Badge } from '@/lib/badges';
@@ -41,6 +42,7 @@ import { SpotCarousel, type SpotCarouselHandle } from './SpotCarousel';
 import { GroupPin, LABEL_ANCHOR, PIN_ANCHOR, SpotLabel, SpotPin } from './SpotPin';
 import { SpotSheet } from './SpotSheet';
 import { UnlockCelebration } from './UnlockCelebration';
+import { REVEAL_DURATION_MS } from './reveal';
 import { useReveal } from './useReveal';
 import { useUserLocation } from './useUserLocation';
 
@@ -81,7 +83,7 @@ function IslandMap() {
   const carousel = useRef<SpotCarouselHandle>(null);
   const params = useLocalSearchParams<{ spot?: string; district?: string; challenge?: string }>();
   const { data: spots = [] } = useSpots();
-  const { discoveredIds, discover } = useMyDiscoveries();
+  const { discoveredIds, dates, discover } = useMyDiscoveries();
   const { data: challenges } = useMyChallenges();
   const saved = useUserList('saved');
   const location = useUserLocation();
@@ -90,7 +92,7 @@ function IslandMap() {
   const orbitEnabled = usePrefs((s) => s.orbit);
   const setPref = usePrefs((s) => s.set);
   const [selected, setSelected] = useState<Spot | null>(null);
-  const [celebrating, setCelebrating] = useState<{ spot: Spot; badges: Badge[]; district?: string } | null>(null);
+  const [celebrating, setCelebrating] = useState<{ spot: Spot; badges: Badge[]; district?: string; waiting: boolean } | null>(null);
   const [filter, setFilter] = useState<MapFilter>('all');
   const [freeOnly, setFreeOnly] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
@@ -418,9 +420,14 @@ function IslandMap() {
         const before = computeBadges({ spots, discoveredIds, posts: 0, saved: 0 });
         const all = new Set(discoveredIds).add(spot.id);
         const after = computeBadges({ spots, discoveredIds: all, posts: 0, saved: 0 });
+        const waiting = useSyncStore.getState().pending > 0;
         const finished = districtProgress(spots, all).some((d) => d.name === spot.region && d.complete);
+        // First the colour spreads over the map, then the passport comes up over it.
+        await new Promise((resolve) => setTimeout(resolve, REVEAL_DURATION_MS));
+        setSelected(null);
         setCelebrating({
           spot,
+          waiting,
           badges: after.filter((b, i) => b.earned && !before[i].earned),
           district: finished ? spot.region : undefined,
         });
@@ -603,11 +610,20 @@ function IslandMap() {
       />
       {celebrating ? (
         <UnlockCelebration
+          key={celebrating.spot.id}
           spot={celebrating.spot}
+          date={dates.get(celebrating.spot.id) ?? new Date(now).toISOString()}
+          spots={spots}
+          discoveredIds={discoveredIds}
           newBadges={celebrating.badges}
           district={celebrating.district}
-          discovered={discoveredIds.size}
-          total={spots.length}
+          waiting={celebrating.waiting}
+          bottom={tabSpace + 8}
+          onShare={() => router.push({ pathname: '/share', params: { spot: celebrating.spot.id } })}
+          onPost={() => {
+            endCelebration();
+            router.push({ pathname: '/new-post', params: { spot: celebrating.spot.id } });
+          }}
           onDone={endCelebration}
         />
       ) : null}

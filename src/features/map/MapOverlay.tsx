@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,6 +30,17 @@ const FILTERS: { key: MapFilter; label: string; icon: IconName }[] = [
   ...CATEGORY_ORDER.map((c) => ({ key: c as MapFilter, label: CATEGORY_LABEL[c], icon: CATEGORY_ICONS[c] })),
 ];
 
+/** Frosted glass, or solid colour when active: colour behind the blur washes out and hides white text. */
+function Surface({ active, style, children }: { active?: boolean; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const theme = useTheme();
+  if (active) return <View style={[style, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}>{children}</View>;
+  return (
+    <BlurView intensity={80} tint={theme.dark ? 'dark' : 'light'} style={[style, { borderColor: theme.colors.border }]}>
+      {children}
+    </BlurView>
+  );
+}
+
 function ControlButton({
   icon,
   label,
@@ -52,16 +63,9 @@ function ControlButton({
         onPress();
       }}
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-      <BlurView
-        intensity={80}
-        tint={theme.dark ? 'dark' : 'light'}
-        style={[
-          styles.round,
-          { borderColor: theme.colors.border },
-          active && { backgroundColor: theme.colors.primary },
-        ]}>
+      <Surface active={active} style={styles.round}>
         <Ionicons name={icon} size={20} color={active ? theme.colors.onPrimary : theme.colors.text} />
-      </BlurView>
+      </Surface>
     </Pressable>
   );
 }
@@ -91,20 +95,13 @@ function FilterChip({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}>
-      <BlurView
-        intensity={80}
-        tint={theme.dark ? 'dark' : 'light'}
-        style={[
-          styles.chip,
-          { borderColor: theme.colors.border },
-          active && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-        ]}>
+      <Surface active={active} style={styles.chip}>
         <Ionicons name={icon} size={14} color={color} />
         <Text variant="caption" style={{ color }}>
           {label}
         </Text>
         {clear ? <Ionicons name="close" size={14} color={color} /> : null}
-      </BlurView>
+      </Surface>
     </Pressable>
   );
 }
@@ -189,7 +186,7 @@ export function MapOverlay({
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search beaches, hikes, regions…"
+                placeholder="Search places"
                 placeholderTextColor={theme.colors.textMuted}
                 style={[theme.type.body, { flex: 1, color: theme.colors.text, paddingVertical: 0 }]}
                 returnKeyType="search"
