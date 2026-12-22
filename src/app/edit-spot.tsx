@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAdminActions, useSession, useSpot } from '@/data/hooks';
@@ -13,6 +13,8 @@ import { CATEGORY_ORDER, CATEGORY_SINGULAR } from '@/lib/categories';
 import { haptics } from '@/lib/haptics';
 import { regionFor } from '@/lib/regions';
 import { Button, Segmented, Text, toast, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { goBack } from '@/lib/goBack';
 
 /** Admins fix a spot: name, type, description, and the exact pin. */
 export default function EditSpotScreen() {
@@ -54,7 +56,7 @@ function EditSpotForm({ spot }: { spot: Spot }) {
       });
       haptics.success();
       toast('Spot updated', 'checkmark-circle');
-      router.back();
+      goBack();
     } catch (e) {
       Alert.alert('Could not save', e instanceof Error ? e.message : 'Please try again.');
       setSaving(false);
@@ -64,7 +66,7 @@ function EditSpotForm({ spot }: { spot: Spot }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8, borderColor: theme.colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
           <Ionicons name="close" size={26} color={theme.colors.text} />
         </Pressable>
         <Text variant="heading">Edit spot</Text>

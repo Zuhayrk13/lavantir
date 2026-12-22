@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthActions } from '@/data/hooks';
 import { AuthError } from '@/data/repositories';
 import { TextField } from '@/features/auth/TextField';
 import { BackHeader, Button, Text, toast, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
 
 export default function DeleteAccountScreen() {
   const theme = useTheme();

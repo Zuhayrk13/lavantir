@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, type ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -26,6 +26,8 @@ import { userHref } from '@/lib/routes';
 import { distanceMeters, formatDistance, UNLOCK_RANGE_M } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
 import { Avatar, Button, Card, CATEGORY_ICONS, Chip, palette, SpotImage, Text, useTheme } from '@/ui';
+import { goBack } from '@/lib/goBack';
+import { useContentWidth } from '@/ui/layout';
 
 const HERO = 400;
 /** How far the page slides over the picture. The title has to stay above it. */
@@ -45,7 +47,7 @@ export default function SpotScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const { data: spot, loading } = useSpot(id);
   const { data: spots = [] } = useSpots();
   const { data: restaurants = [] } = useRestaurants(id);
@@ -166,7 +168,7 @@ export default function SpotScreen() {
             extra={{
               icon: 'map',
               label: 'On map',
-              onPress: () => router.navigate({ pathname: '/', params: { spot: spot.id } }),
+              onPress: () => router.navigate({ pathname: '/(tabs)', params: { spot: spot.id } }),
             }}
           />
 
@@ -316,7 +318,7 @@ export default function SpotScreen() {
         </Text>
       </Animated.View>
       <View style={[styles.topButtons, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <RoundButton icon="chevron-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <RoundButton icon="chevron-back" label="Back" onPress={goBack} />
         <RoundButton
           icon={isSaved ? 'bookmark' : 'bookmark-outline'}
           label={isSaved ? 'Remove from saved' : 'Save'}

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type Svg from 'react-native-svg';
@@ -10,12 +10,16 @@ import { useMyDiscoveries, useSession, useSpots } from '@/data/hooks';
 import { CARD, ShareCard } from '@/features/island/ShareCard';
 import { shareSvg } from '@/features/island/shareImage';
 import { BackHeader, Button, Text, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { goBack } from '@/lib/goBack';
+import { useContentWidth } from '@/ui/layout';
 
 /** Your island as a picture to send or post. With ?spot= it shows that place's stamp too. */
 export default function ShareScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const width = useContentWidth();
   const { spot: spotId } = useLocalSearchParams<{ spot?: string }>();
   const me = useSession((s) => s.user);
   const { data: spots = [] } = useSpots();
@@ -67,7 +71,7 @@ export default function ShareScreen() {
           disabled={!spots.length}
           icon={<Ionicons name="share-outline" size={18} color={theme.colors.onPrimary} />}
         />
-        <Button title="Done" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <Button title="Done" variant="ghost" onPress={goBack} />
       </View>
     </View>
   );

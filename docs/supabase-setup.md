@@ -73,7 +73,8 @@ would turn off email confirmation in your real project.
 In **Authentication → URL Configuration**:
 
 - **Site URL:** `laventir://auth-callback`
-- **Redirect URLs:** add `laventir://**`
+- **Redirect URLs:** add `laventir://**`, and for the website also its address, for example
+  `https://laventir.expo.app/auth-callback`
 
 Without this, the "confirm your email" and "reset password" links open a broken web page.
 

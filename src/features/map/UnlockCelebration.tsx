@@ -20,6 +20,7 @@ import { PAPER, PAPER_TEXT, Stamp } from '@/features/island/Stamp';
 import { explorerLevel, type Badge } from '@/lib/badges';
 import { haptics } from '@/lib/haptics';
 import { Button, Confetti, palette, Text } from '@/ui';
+import { FLOATING } from '@/ui/layout';
 
 const STAMP = 148;
 /** The card is in place before the stamp comes down on it. */
@@ -78,7 +79,7 @@ export function UnlockCelebration({
         <Pressable style={{ flex: 1 }} onPress={onDone} accessibilityLabel="Close" />
       </Animated.View>
       <Confetti />
-      <Animated.View entering={FadeInDown.springify().damping(17).stiffness(140)} exiting={FadeOutDown.duration(220)} style={styles.card}>
+      <Animated.View entering={FadeInDown.springify().damping(17).stiffness(140)} exiting={FadeOutDown.duration(220)} style={[styles.card, FLOATING]}>
         <View style={styles.top}>
           <View style={{ width: STAMP, height: STAMP }}>
             <Animated.View style={stampStyle}>

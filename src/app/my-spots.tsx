@@ -8,6 +8,7 @@ import type { ReviewStatus } from '@/data/types';
 import { CATEGORY_SINGULAR } from '@/lib/categories';
 import { spotHref } from '@/lib/routes';
 import { Button, Card, SpotImage, Text, useTheme } from '@/ui';
+import { goBack } from '@/lib/goBack';
 
 const STATUS: Record<ReviewStatus, { label: string; icon: 'hourglass-outline' | 'checkmark-circle' | 'close-circle' }> = {
   pending: { label: 'Waiting for approval', icon: 'hourglass-outline' },
@@ -24,7 +25,7 @@ export default function MySpotsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 8, borderColor: theme.colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={26} color={theme.colors.text} />
         </Pressable>
         <Text variant="heading">Spots you added</Text>

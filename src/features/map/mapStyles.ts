@@ -38,3 +38,11 @@ export const LIGHT_LABEL: Record<LightMode, string> = {
 };
 
 export const LIGHT_ORDER: LightMode[] = ['auto', 'dawn', 'day', 'dusk', 'night'];
+
+/** `over` painted on `base` with this opacity, both as #rrggbb. */
+export function mixColors(base: string, over: string, opacity: number): string {
+  const part = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5]
+    .map((i) => Math.round(part(base, i) * (1 - opacity) + part(over, i) * opacity).toString(16).padStart(2, '0'))
+    .join('')}`;
+}

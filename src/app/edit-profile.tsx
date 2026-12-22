@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthActions, useSession } from '@/data/hooks';
@@ -10,6 +9,8 @@ import { isDemoMode } from '@/data/supabase/config';
 import { haptics } from '@/lib/haptics';
 import { persistPhoto, pickPhoto } from '@/lib/photos';
 import { Avatar, Button, Text, toast, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { goBack } from '@/lib/goBack';
 
 const MAX_BIO = 120;
 
@@ -48,7 +49,7 @@ export default function EditProfileScreen() {
       await updateProfile({ displayName: name, bio });
       haptics.success();
       toast('Profile updated', 'checkmark-circle');
-      router.back();
+      goBack();
     } catch {
       Alert.alert('Could not save', 'Please try again.');
       setSaving(false);
@@ -58,7 +59,7 @@ export default function EditProfileScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8, borderColor: theme.colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
           <Ionicons name="close" size={26} color={theme.colors.text} />
         </Pressable>
         <Text variant="heading">Edit profile</Text>

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -20,6 +20,7 @@ import { haptics } from '@/lib/haptics';
 import { spotHref, userHref } from '@/lib/routes';
 import { shareSpot } from '@/lib/spotActions';
 import { Avatar, Card, OptionsSheet, palette, SpotImage, Text, toast, useTheme, type SheetOption } from '@/ui';
+import { Alert } from '@/ui/alert';
 
 export function timeAgo(iso: string, now = Date.now()): string {
   const mins = Math.max(1, Math.round((now - new Date(iso).getTime()) / 60000));

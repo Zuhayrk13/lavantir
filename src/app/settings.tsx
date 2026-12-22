@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthActions, useSession } from '@/data/hooks';
@@ -11,6 +11,9 @@ import { LIGHT_LABEL, LIGHT_ORDER } from '@/features/map/mapStyles';
 import { isDemoMode } from '@/data/supabase/config';
 import { haptics } from '@/lib/haptics';
 import { Avatar, Card, Segmented, Text, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { goBack } from '@/lib/goBack';
+import { androidAppUrl } from '@/lib/androidApp';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -76,6 +79,8 @@ export default function SettingsScreen() {
   const { signOut } = useAuthActions();
   const prefs = usePrefs();
 
+  const appUrl = androidAppUrl();
+
   const toggle = (key: 'orbit' | 'haptics') => (value: boolean) => {
     prefs.set(key, value);
     if (value) haptics.select();
@@ -84,7 +89,7 @@ export default function SettingsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 8, borderColor: theme.colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={26} color={theme.colors.text} />
         </Pressable>
         <Text variant="heading">Settings</Text>
@@ -215,6 +220,9 @@ export default function SettingsScreen() {
         ) : null}
 
         <Section title="About">
+          {appUrl ? (
+            <Row icon="logo-android" title="Get the Android app" subtitle="Also works without signal" onPress={() => Linking.openURL(appUrl)} />
+          ) : null}
           <Row icon="information-circle-outline" title="Laventir" subtitle={`Version ${Constants.expoConfig?.version ?? '1.0.0'} · "adventure" in Kreol`} />
           <Row icon="image-outline" title="Spot photos" subtitle="Aerial imagery © Mapbox © Maxar" />
           <Row icon="location-outline" title="Places" subtitle="© OpenStreetMap contributors" />

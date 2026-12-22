@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAuthActions } from '@/data/hooks';
+import { useAuthActions, useSession } from '@/data/hooks';
 import type { User } from '@/data/types';
 import { TextField } from '@/features/auth/TextField';
 import { validatePassword } from '@/lib/validation';
@@ -24,6 +24,13 @@ export default function AuthCallback() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const status = useSession((s) => s.status);
+
+  // The map only opens once the app knows you are logged in.
+  useEffect(() => {
+    if (done && status === 'signed-in') router.replace('/(tabs)');
+  }, [done, status]);
 
   useEffect(() => {
     if (!url || handled.current) return;
@@ -33,7 +40,7 @@ export default function AuthCallback() {
         if (recovery) {
           setUser(u);
           setState('new-password');
-        } else router.replace('/');
+        } else setDone(true);
       },
       (e: Error) => {
         setMessage(e.message);
@@ -49,7 +56,7 @@ export default function AuthCallback() {
     setBusy(true);
     try {
       await setNewPassword(password, user);
-      router.replace('/');
+      setDone(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
       setBusy(false);

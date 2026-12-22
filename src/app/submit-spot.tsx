@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,8 @@ import { persistPhoto, pickPhoto } from '@/lib/photos';
 import { regionFor } from '@/lib/regions';
 import { validateSpotForm } from '@/lib/submission';
 import { Button, CATEGORY_ICONS, Segmented, Text, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { goBack } from '@/lib/goBack';
 
 const MAX_PHOTOS = 3;
 const ISLAND_CENTER: LngLat = [57.55, -20.25];
@@ -103,7 +105,7 @@ export default function SubmitSpotScreen() {
           onPress={() => router.replace({ pathname: '/suggest-restaurant', params: { spot: sent.id } })}
           icon={<Ionicons name="restaurant-outline" size={18} color={theme.colors.text} />}
         />
-        <Button title="Done" onPress={() => router.back()} />
+        <Button title="Done" onPress={goBack} />
       </View>
     );
   }
@@ -111,7 +113,7 @@ export default function SubmitSpotScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8, borderColor: theme.colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
           <Ionicons name="close" size={26} color={theme.colors.text} />
         </Pressable>
         <Text variant="heading">Add a spot</Text>

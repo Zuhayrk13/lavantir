@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 
 import { useSpots } from '@/data/hooks';
 import { useSyncStore } from '@/data/offline/syncStore';
 import { palette, Text } from '@/ui';
+import { Alert } from '@/ui/alert';
 
 /** What the pill says, or null when there is nothing to tell. */
 export function syncMessage(offline: boolean, pending: number): string | null {

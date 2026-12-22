@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import type { ComponentProps, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import type { Spot } from '@/data/types';
 import { CATEGORY_LABEL, CATEGORY_ORDER, type MapFilter } from '@/lib/categories';
 import { haptics } from '@/lib/haptics';
 import { CATEGORY_ICONS, SpotImage, Text, useTheme } from '@/ui';
+import { useIsWide } from '@/ui/layout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -159,6 +160,8 @@ export function MapOverlay({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const wide = useIsWide();
+  const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -180,7 +183,7 @@ export function MapOverlay({
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 8 }]}>
       {placesHidden ? null : (
         <>
-          <View style={[styles.row, { paddingHorizontal: 16 }]}>
+          <View style={[styles.row, { paddingHorizontal: 16 }, wide && { width: 500 }]}>
             <BlurView intensity={80} tint={tint} style={[styles.pill, styles.search, { borderColor: theme.colors.border }]}>
               <Ionicons name="search" size={18} color={theme.colors.textMuted} />
               <TextInput
@@ -211,7 +214,7 @@ export function MapOverlay({
           </View>
 
           {matches.length > 0 ? (
-            <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={{ paddingHorizontal: 16 }}>
+            <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={[{ paddingHorizontal: 16 }, wide && { width: 500 }]}>
               <BlurView intensity={95} tint={tint} style={[styles.results, { borderColor: theme.colors.border }]}>
                 {matches.map((s) => (
                   <Pressable
@@ -240,7 +243,8 @@ export function MapOverlay({
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingTop: 10 }}
+              // A mouse cannot swipe, so large windows show every filter.
+              contentContainerStyle={[{ paddingHorizontal: 16, gap: 8, paddingTop: 10 }, wide && { flexWrap: 'wrap', width: Math.min(width, 1000) }]}
               style={{ flexGrow: 0 }}>
               {area ? <FilterChip icon={area.icon} label={area.name} active clear onPress={onClearArea} /> : null}
               <FilterChip icon="sparkles" label="Plan my day" active={false} onPress={() => router.push('/plan')} />

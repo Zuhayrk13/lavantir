@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
 import { Button, ProgressBar, Text, useTheme } from '@/ui';
+import { CENTERED } from '@/ui/layout';
 
 /** Shown while the places are hidden: how much of the island has its colour back. */
 export function ClearedCard({
@@ -40,6 +41,6 @@ export function ClearedCard({
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 16, right: 16 },
+  wrap: { position: 'absolute', left: 16, right: 16, ...CENTERED },
   card: { gap: 12, padding: 14, borderRadius: 22, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
 });

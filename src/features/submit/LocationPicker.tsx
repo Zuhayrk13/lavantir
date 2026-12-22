@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { LngLat } from '@/data/types';
-import { getMapboxToken } from '@/features/map/config';
+import { prepareMapbox } from '@/features/map/config';
 import { STYLE_URLS } from '@/features/map/mapStyles';
 import { Text, useTheme } from '@/ui';
 
@@ -27,7 +27,7 @@ export function LocationPicker({
 }) {
   const theme = useTheme();
   const camera = useRef<Mapbox.Camera>(null);
-  const hasMap = !!getMapboxToken();
+  const hasMap = prepareMapbox();
 
   const useMine = () => {
     if (!myLocation) return;

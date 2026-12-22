@@ -9,6 +9,8 @@ import { useAuthActions } from '@/data/hooks';
 import { AuthError } from '@/data/repositories';
 import { validateDisplayName, validateEmail, validatePassword } from '@/lib/validation';
 import { Button, Text, useTheme } from '@/ui';
+import { goBack } from '@/lib/goBack';
+import { COLUMN } from '@/ui/layout';
 
 import { TextField } from './TextField';
 
@@ -63,7 +65,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   if (sentTo) {
     return (
-      <View style={{ flex: 1, padding: 24, paddingTop: insets.top + 80, gap: 20 }}>
+      <View style={[{ flex: 1, padding: 24, paddingTop: insets.top + 80, gap: 20 }, COLUMN]}>
         <Animated.View entering={FadeInDown.duration(500)} style={{ gap: 14, alignItems: 'center' }}>
           <View
             style={{
@@ -80,7 +82,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             Check your email
           </Text>
           <Text color="textMuted" style={{ textAlign: 'center' }}>
-            We sent a link to {sentTo}. Open it on this phone to confirm your account and start exploring.
+            We sent a link to {sentTo}. Open it on this {Platform.OS === 'web' ? 'device, in this browser,' : 'phone'} to confirm your account and start exploring.
           </Text>
         </Animated.View>
         <View style={{ flex: 1 }} />
@@ -91,11 +93,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[{ flex: 1 }, COLUMN]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 24, paddingTop: insets.top + 12, gap: 24, flexGrow: 1 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={12}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} hitSlop={12}>
           <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
         </Pressable>
         <Animated.View entering={FadeInDown.duration(500)} style={{ gap: 8 }}>

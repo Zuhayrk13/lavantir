@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,8 @@ import { haptics } from '@/lib/haptics';
 import { persistPhoto, pickPhoto } from '@/lib/photos';
 import { isDemoMode } from '@/data/supabase/config';
 import { Button, CATEGORY_ICONS, SpotImage, Text, toast, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { goBack } from '@/lib/goBack';
 
 const MAX_CAPTION = 300;
 const MAX_PHOTOS = 4;
@@ -75,7 +77,7 @@ export default function NewPostScreen() {
       await createPost({ spotId: spot.id, caption, imageUris });
       haptics.success();
       toast('Posted to the feed', 'checkmark-circle');
-      router.back();
+      goBack();
     } catch (e) {
       Alert.alert('Could not post', e instanceof Error ? e.message : 'Please try again.');
       setPosting(false);
@@ -85,7 +87,7 @@ export default function NewPostScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8, borderColor: theme.colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
           <Ionicons name="close" size={26} color={theme.colors.text} />
         </Pressable>
         <Text variant="heading">New post</Text>

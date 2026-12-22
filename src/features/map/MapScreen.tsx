@@ -1,7 +1,7 @@
 import Mapbox from '@rnmapbox/maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMyChallenges, useMyDiscoveries, useSpots, useUserList } from '@/data/hooks';
@@ -13,9 +13,11 @@ import type { MapFilter } from '@/lib/categories';
 import { challengesToScore } from '@/lib/challenges';
 import { boundsOf, buildRevealed, distanceMeters, isInMauritius, isWithinUnlockRange, MAX_REVEAL_RADIUS_M, revealRadii } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
+import { openLocationSettings } from '@/lib/openSettings';
 import { clearedPercent, districtBounds, districtProgress, DISTRICTS } from '@/lib/regions';
 import { SyncStatus } from '@/features/sync/SyncStatus';
 import { toast } from '@/ui';
+import { Alert } from '@/ui/alert';
 
 import {
   CAMERA_BOUNDS,
@@ -32,10 +34,11 @@ import {
 } from './camera';
 import { ClearedCard } from './ClearedCard';
 import { drawDistanceM, groupPins, MAX_GROUP_ZOOM, zoomStep, zoomToSplit, type PinGroup } from './cluster';
-import { getMapboxToken } from './config';
+import { prepareMapbox } from './config';
 import { FogLayer, WorldMask } from './FogLayer';
+import { MapMarker } from './MapMarker';
 import { MapOverlay } from './MapOverlay';
-import { LIGHT_LABEL, LIGHT_ORDER, lightPresetFor, SATELLITE_SEA, STYLE_URLS, WATER_COLOR } from './mapStyles';
+import { LIGHT_LABEL, LIGHT_ORDER, lightPresetFor, mixColors, SATELLITE_SEA, STYLE_URLS, WATER_COLOR } from './mapStyles';
 import { MissingTokenNotice } from './MissingTokenNotice';
 import { NearbyBanner } from './NearbyBanner';
 import { SpotCarousel, type SpotCarouselHandle } from './SpotCarousel';
@@ -44,29 +47,15 @@ import { SpotSheet } from './SpotSheet';
 import { UnlockCelebration } from './UnlockCelebration';
 import { REVEAL_DURATION_MS } from './reveal';
 import { useReveal } from './useReveal';
+import { UserPuck } from './UserPuck';
 import { useUserLocation } from './useUserLocation';
 
-let tokenApplied = false;
-
-function applyTokenOnce(token: string) {
-  if (tokenApplied) return;
-  Mapbox.setAccessToken(token);
-  if (__DEV__) {
-    // Surface native Mapbox errors (bad token, failed tiles, style errors) in the Metro log.
-    Mapbox.Logger.setLogCallback((log) => {
-      if (log.level === 'error') console.warn(`[Mapbox ${log.level}] ${log.tag ?? ''} ${log.message}`);
-      return true;
-    });
-  }
-  tokenApplied = true;
-}
-
 export function MapScreen() {
-  const token = getMapboxToken();
-  if (!token) return <MissingTokenNotice />;
-  applyTokenOnce(token);
+  if (!prepareMapbox()) return <MissingTokenNotice />;
   return <IslandMap />;
 }
+
+const WEB = Platform.OS === 'web';
 
 /** Space taken by the floating tab bar. */
 const TAB_BAR = 84;
@@ -366,7 +355,7 @@ function IslandMap() {
     const here = location.coordinate;
     if (location.permission !== 'granted') {
       if (location.canAskAgain) location.retry();
-      else Linking.openSettings();
+      else openLocationSettings();
       return;
     }
     if (!here) return toast('Finding your location…', 'navigate');
@@ -459,11 +448,19 @@ function IslandMap() {
         : { color: '#4a5866', opacity: 0.26 };
   // Without places the fog is the point, so it gets darker and the cleared parts stand out.
   const fog = placesHidden ? { ...tint, opacity: 0.55 } : tint;
+  const water = mapStyle === 'satellite' ? SATELLITE_SEA : WATER_COLOR;
+  // Wide windows show where the fog over the sea ends, so there the cover gets the colour of fogged water.
+  const sea = WEB && mapStyle === 'standard' ? mixColors(water, fog.color, fog.opacity) : water;
   const tabSpace = Math.max(insets.bottom, 12) + TAB_BAR;
 
   return (
     <View style={styles.fill}>
-      <View style={styles.fill} onTouchStart={stopIfMoving}>
+      {/* A mouse never "touches" the map, so in browsers clicks and the wheel stop the camera too. */}
+      <View
+        nativeID="island-map"
+        style={styles.fill}
+        onTouchStart={stopIfMoving}
+        {...(WEB ? { onPointerDown: stopIfMoving, onWheel: stopIfMoving } : null)}>
         <Mapbox.MapView
           style={styles.fill}
           styleURL={STYLE_URLS[mapStyle]}
@@ -496,20 +493,20 @@ function IslandMap() {
             <Mapbox.Terrain style={{ exaggeration: 1.5 }} />
           </Mapbox.RasterDemSource>
           <FogLayer revealed={revealed} growing={growing} color={fog.color} opacity={fog.opacity} />
-          <WorldMask color={mapStyle === 'satellite' ? SATELLITE_SEA : WATER_COLOR} />
-          {location.permission === 'granted' ? <Mapbox.LocationPuck puckBearingEnabled pulsing={{ isEnabled: true }} /> : null}
+          <WorldMask color={sea} />
+          {location.permission === 'granted' ? <UserPuck coordinate={location.coordinate} /> : null}
           {(placesHidden ? [] : groups).map((g) => {
             const [spot] = g.spots;
             return g.spots.length > 1 ? (
-              <Mapbox.MarkerView key={g.id} coordinate={g.center} allowOverlap allowOverlapWithPuck>
+              <MapMarker key={g.id} coordinate={g.center} allowOverlap allowOverlapWithPuck>
                 <GroupPin
                   count={g.spots.length}
                   found={g.spots.filter((s) => discoveredIds.has(s.id)).length}
                   onPress={() => openGroup(g)}
                 />
-              </Mapbox.MarkerView>
+              </MapMarker>
             ) : (
-              <Mapbox.MarkerView
+              <MapMarker
                 key={spot.id}
                 coordinate={spot.coordinate}
                 allowOverlap
@@ -523,11 +520,11 @@ function IslandMap() {
                   pending={spot.status === 'pending'}
                   onPress={() => select(spot)}
                 />
-              </Mapbox.MarkerView>
+              </MapMarker>
             );
           })}
           {selected ? (
-            <Mapbox.MarkerView
+            <MapMarker
               key={`label-${selected.id}`}
               coordinate={selected.coordinate}
               allowOverlap
@@ -535,7 +532,7 @@ function IslandMap() {
               anchor={LABEL_ANCHOR}
               pointerEvents="none">
               <SpotLabel name={selected.name} />
-            </Mapbox.MarkerView>
+            </MapMarker>
           ) : null}
         </Mapbox.MapView>
       </View>
@@ -606,7 +603,7 @@ function IslandMap() {
         scoresFor={selected ? challengesToScore(challenges ?? [], selected.id, now).map((c) => c.name) : []}
         onClose={closeSpot}
         onUnlock={unlock}
-        onRequestLocation={() => (location.canAskAgain ? location.retry() : Linking.openSettings())}
+        onRequestLocation={() => (location.canAskAgain ? location.retry() : openLocationSettings())}
       />
       {celebrating ? (
         <UnlockCelebration

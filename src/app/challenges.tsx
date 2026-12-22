@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useChallengeActions, useMyChallenges } from '@/data/hooks';
@@ -12,6 +12,7 @@ import { useNow } from '@/features/challenges/useNow';
 import { challengePhase } from '@/lib/challenges';
 import { challengeHref } from '@/lib/routes';
 import { BackHeader, Button, Card, Text, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
 
 export default function ChallengesScreen() {
   const theme = useTheme();

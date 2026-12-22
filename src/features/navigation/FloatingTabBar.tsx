@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
 import { Text, useTheme } from '@/ui';
+import { FLOATING } from '@/ui/layout';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -48,7 +49,7 @@ export function FloatingTabBar({ state, navigateToTab, insets }: BottomTabBarPro
       <BlurView
         intensity={80}
         tint={theme.dark ? 'dark' : 'light'}
-        style={[styles.bar, { borderColor: theme.colors.border, borderRadius: theme.radii.pill }]}>
+        style={[styles.bar, FLOATING, { borderColor: theme.colors.border, borderRadius: theme.radii.pill }]}>
         {state.routes.map((route, i) => (
           <TabItem
             key={route.key}

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSpot, useSubmissions } from '@/data/hooks';
@@ -12,6 +12,8 @@ import { LocationPicker } from '@/features/submit/LocationPicker';
 import { haptics } from '@/lib/haptics';
 import { validateRestaurantForm } from '@/lib/submission';
 import { Button, Segmented, Text, toast, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { goBack } from '@/lib/goBack';
 
 /** Suggest a small local place to eat near a spot. Admins approve it before others see it. */
 export default function SuggestRestaurantScreen() {
@@ -43,7 +45,7 @@ export default function SuggestRestaurantScreen() {
       await suggestRestaurant({ spotId: spot.id, name, cuisine, priceLevel: Number(price) as 1 | 2 | 3, note, coordinate });
       haptics.success();
       toast('Thanks! An admin will check it soon', 'restaurant');
-      router.back();
+      goBack();
     } catch (e) {
       Alert.alert('Could not send it', e instanceof Error ? e.message : 'Please try again.');
       setSending(false);
@@ -53,7 +55,7 @@ export default function SuggestRestaurantScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8, borderColor: theme.colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
           <Ionicons name="close" size={26} color={theme.colors.text} />
         </Pressable>
         <Text variant="heading">Suggest a place to eat</Text>

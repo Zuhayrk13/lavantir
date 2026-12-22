@@ -1,7 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,8 +14,8 @@ import { SpotActions } from '@/features/spot/SpotActions';
 import { Button, CATEGORY_ICONS, Chip, SpotImage, Text, useTheme } from '@/ui';
 
 import { RestaurantRow } from './RestaurantRow';
+import { SheetFrame } from './SheetFrame';
 
-const SNAP_POINTS = ['44%', '92%'];
 /** Height reserved for the floating tab bar. */
 const TAB_BAR_SPACE = 84;
 
@@ -49,14 +47,8 @@ export function SpotSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const ref = useRef<BottomSheet>(null);
   const { discoveredIds } = useMyDiscoveries();
   const { data: restaurants = [] } = useRestaurants(spot?.id);
-
-  useEffect(() => {
-    if (spot) ref.current?.snapToIndex(0);
-    else ref.current?.close();
-  }, [spot]);
 
   const state = spot ? getUnlockState(spot, userLocation, discoveredIds) : 'too-far';
   // A place you already know can still score in a challenge: you check in by being there.
@@ -70,17 +62,9 @@ export function SpotSheet({
   const distance = spot && userLocation ? formatDistance(distanceMeters(userLocation, spot.coordinate)) : null;
 
   return (
-    <BottomSheet
-      ref={ref}
-      index={-1}
-      snapPoints={SNAP_POINTS}
-      enablePanDownToClose
-      bottomInset={Math.max(insets.bottom, 12) + TAB_BAR_SPACE - 12}
-      onClose={onClose}
-      backgroundStyle={{ backgroundColor: theme.colors.surface, borderRadius: 28 }}
-      handleIndicatorStyle={{ backgroundColor: theme.colors.border, width: 44 }}>
+    <SheetFrame openKey={spot?.id ?? null} bottomInset={Math.max(insets.bottom, 12) + TAB_BAR_SPACE - 12} onClose={onClose}>
       {spot ? (
-        <BottomSheetScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, gap: 18, paddingBottom: 40 }}>
+        <>
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name={CATEGORY_ICONS[spot.category]} size={14} color={theme.colors.primary} />
@@ -159,8 +143,8 @@ export function SpotSheet({
             onPress={() => router.push(spotHref(spot.id))}
             icon={<Ionicons name="arrow-forward" size={18} color={theme.colors.text} />}
           />
-        </BottomSheetScrollView>
+        </>
       ) : null}
-    </BottomSheet>
+    </SheetFrame>
   );
 }

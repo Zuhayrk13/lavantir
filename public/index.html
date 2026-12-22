@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Laventir: discover Mauritius</title>
+    <meta name="description" content="Your map of Mauritius starts grey. Visit beaches, waterfalls and peaks to bring it to life." />
+    <meta name="theme-color" content="#0B8B88" />
+    <meta property="og:title" content="Laventir: discover Mauritius" />
+    <meta property="og:description" content="Your map of Mauritius starts grey. Visit beaches, waterfalls and peaks to bring it to life." />
+    <meta property="og:image" content="/icon-512.png" />
+    <!-- "Add to Home Screen" on iPhone and Android. -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Laventir" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* The text fields draw their own border. */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
+      /* Mapbox's logo and credits must stay visible: above the cards on phones, in the corner on computers. */
+      #island-map .mapboxgl-ctrl-bottom-left {
+        bottom: 216px;
+      }
+      #island-map .mapboxgl-ctrl-bottom-right {
+        bottom: 216px;
+        right: auto;
+        left: 96px;
+      }
+      @media (min-width: 900px) {
+        #island-map .mapboxgl-ctrl-bottom-left {
+          bottom: 4px;
+        }
+        #island-map .mapboxgl-ctrl-bottom-right {
+          bottom: 0;
+          right: 0;
+          left: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>Laventir needs JavaScript to run.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

@@ -6,6 +6,8 @@ Mauritius, and the only way to colour it in is to go to the spots in person.
 
 ## What's in the app
 
+Runs on Android, iPhone and [in a browser](docs/website.md).
+
 - A 3D map of Mauritius that starts grey and colours in around every spot you discover in person (GPS, within 200 m, checked by the database)
 - **Works without signal:** you stay logged in with your places, and unlocks are kept on the phone and sent later
 - **Passport:** a dated stamp for every place, and pictures of your island to share

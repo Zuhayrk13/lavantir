@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMyDiscoveries, useSession, useSpots } from '@/data/hooks';
@@ -11,6 +11,7 @@ import { PAPER, PAPER_TEXT, Stamp, stampDate } from '@/features/island/Stamp';
 import { passportPages, passportStats, type PassportPage } from '@/lib/passport';
 import { spotHref } from '@/lib/routes';
 import { BackHeader, Button, palette, Text, useTheme } from '@/ui';
+import { useContentWidth } from '@/ui/layout';
 
 const COLUMNS = 3;
 
@@ -18,7 +19,7 @@ const COLUMNS = 3;
 export default function PassportScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const me = useSession((s) => s.user);
   const { data: spots = [] } = useSpots();
   const { dates, discoveredIds } = useMyDiscoveries();
@@ -67,7 +68,7 @@ export default function PassportScreen() {
             <Text style={{ color: PAPER_TEXT, textAlign: 'center' }}>
               Your first stamp is waiting. Go to any place on the map and unlock it when you get there.
             </Text>
-            <Button title="Find a place near me" onPress={() => router.navigate('/')} />
+            <Button title="Find a place near me" onPress={() => router.navigate('/(tabs)')} />
           </View>
         }
         ListFooterComponent={

@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { haptics } from '@/lib/haptics';
 import { spotHref } from '@/lib/routes';
 import { islandProgress } from '@/lib/progress';
 import { Avatar, Button, Card, palette, Segmented, SpotImage, Text, toast, useTheme } from '@/ui';
+import { useContentWidth } from '@/ui/layout';
 
 import { BadgeShelf } from './BadgeShelf';
 
@@ -73,7 +74,7 @@ function EmptyNote({ icon, text, action }: { icon: ComponentProps<typeof Ionicon
 export function ProfileView({ userId, header }: { userId: string; header?: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const me = useSession((s) => s.user);
   const isMe = me?.id === userId;
   const { data: other } = useUser(userId);
@@ -227,7 +228,7 @@ export function ProfileView({ userId, header }: { userId: string; header?: React
             <EmptyNote
               icon="map-outline"
               text={isMe ? 'Nothing yet. Pick a spot on the map and go see it for real.' : 'No discoveries yet.'}
-              action={isMe ? <Button title="Open the map" variant="secondary" onPress={() => router.navigate('/')} /> : undefined}
+              action={isMe ? <Button title="Open the map" variant="secondary" onPress={() => router.navigate('/(tabs)')} /> : undefined}
             />
           ) : (
             <View style={styles.grid}>

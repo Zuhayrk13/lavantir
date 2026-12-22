@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import type { LngLat } from '@/data/types';
@@ -12,6 +12,10 @@ const INITIAL: LocationState = { coordinate: null, permission: 'undetermined', c
 
 /** One position for the whole app, so screens do not each run the GPS. */
 const useLocationStore = create<LocationState>(() => INITIAL);
+
+const HIGH: Location.LocationOptions = { accuracy: Location.Accuracy.High, distanceInterval: 10 };
+// In browsers the library passes these on as they are, and only this one switches the GPS on.
+const WATCH = Platform.OS === 'web' ? { ...HIGH, enableHighAccuracy: true, maximumAge: 5000 } : HIGH;
 
 let screens = 0;
 let watching: Location.LocationSubscription | null = null;
@@ -34,10 +38,12 @@ async function start(ask: boolean) {
     if (ask && res.status !== 'granted' && res.canAskAgain) res = await Location.requestForegroundPermissionsAsync();
     if (mine !== turn) return;
     const permission = res.status === 'granted' ? 'granted' : res.status === 'denied' ? 'denied' : 'undetermined';
-    useLocationStore.setState({ permission, canAskAgain: res.canAskAgain });
+    // Browsers claim they can ask again, but after a no they silently refuse.
+    const canAskAgain = Platform.OS === 'web' ? permission !== 'denied' : res.canAskAgain;
+    useLocationStore.setState({ permission, canAskAgain });
     if (permission !== 'granted') return;
     const sub = await Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.High, distanceInterval: 10 },
+      WATCH,
       (pos) => useLocationStore.setState({ coordinate: [pos.coords.longitude, pos.coords.latitude] }),
     );
     if (mine !== turn) return sub.remove();

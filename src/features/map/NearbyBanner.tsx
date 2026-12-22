@@ -14,6 +14,7 @@ import Animated, {
 
 import type { Spot } from '@/data/types';
 import { palette, Text } from '@/ui';
+import { CENTERED } from '@/ui/layout';
 
 /** Shown when you are standing at a spot you can unlock, or that still counts for a challenge. */
 export function NearbyBanner({
@@ -63,7 +64,7 @@ export function NearbyBanner({
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 16, right: 16 },
+  wrap: { position: 'absolute', left: 16, right: 16, ...CENTERED },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

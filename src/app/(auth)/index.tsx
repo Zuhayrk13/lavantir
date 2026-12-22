@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeInDown,
@@ -18,6 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { aerialImageUrl } from '@/lib/spotImage';
 import { Button, palette, Text } from '@/ui';
+import { COLUMN } from '@/ui/layout';
+import { androidAppUrl } from '@/lib/androidApp';
 
 /** Le Morne Brabant and its lagoon from above. */
 const HERO_CENTER: [number, number] = [57.318, -20.46];
@@ -30,6 +32,7 @@ const FEATURES: { icon: ComponentProps<typeof Ionicons>['name']; title: string; 
 
 export default function Welcome() {
   const insets = useSafeAreaInsets();
+  const appUrl = androidAppUrl();
   const { width, height } = useWindowDimensions();
   const drift = useSharedValue(0);
   const uri = aerialImageUrl('welcome-hero', HERO_CENTER, { width: Math.min(width, 640), height: Math.min(height, 1280), zoom: 12.6 });
@@ -52,7 +55,7 @@ export default function Welcome() {
         locations={[0, 0.25, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
-      <View style={[styles.fill, styles.content, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>
+      <View style={[styles.fill, styles.content, COLUMN, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>
         <Animated.View entering={FadeInDown.duration(800).springify()} style={{ gap: 6 }}>
           <Text variant="label" style={styles.onDark}>
             Mauritius · Moris
@@ -94,6 +97,7 @@ export default function Welcome() {
             icon={<Ionicons name="compass" size={18} color={palette.n900} />}
           />
           <Button title="I already have an account" onPress={() => router.push('/sign-in')} variant="onImage" />
+          {appUrl ? <Button title="Get the Android app" onPress={() => Linking.openURL(appUrl)} variant="onImage" /> : null}
         </Animated.View>
       </View>
     </View>

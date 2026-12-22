@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useChallengeActions, useMyDiscoveries, useSpots } from '@/data/hooks';
@@ -15,6 +15,7 @@ import { haptics } from '@/lib/haptics';
 import { DISTRICTS } from '@/lib/regions';
 import { challengeHref } from '@/lib/routes';
 import { BackHeader, Button, CATEGORY_ICONS, Segmented, SelectChip, Text, toast, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
 
 const DURATIONS = [
   { hours: 3, label: '3 hours' },

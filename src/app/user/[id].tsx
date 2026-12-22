@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { ProfileView } from '@/features/profile/ProfileView';
 import { palette } from '@/ui';
+import { goBack } from '@/lib/goBack';
 
 export default function UserScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -13,7 +14,7 @@ export default function UserScreen() {
       header={
         <View style={{ flexDirection: 'row' }}>
           <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            onPress={goBack}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Back"

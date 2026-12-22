@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FLOATING } from './layout';
 import { Text } from './Text';
 import { useTheme } from './theme/ThemeProvider';
 
@@ -30,7 +31,7 @@ export function OptionsSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close menu" />
-      <View style={[styles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 12 }]}>
+      <View style={[styles.sheet, FLOATING, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 12 }]}>
         <View style={[styles.handle, { backgroundColor: theme.colors.border }]} />
         {title ? (
           <Text variant="label" color="textMuted" style={{ paddingHorizontal: 20, paddingVertical: 8 }}>

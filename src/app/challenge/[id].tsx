@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, Share, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -20,6 +20,8 @@ import { challengeGoal, challengePhase, challengeTiming, toggled } from '@/lib/c
 import { haptics } from '@/lib/haptics';
 import { spotHref, userHref } from '@/lib/routes';
 import { Avatar, BackHeader, Button, Card, ProgressBar, Text, toast, useTheme } from '@/ui';
+import { Alert } from '@/ui/alert';
+import { shareText } from '@/lib/shareText';
 
 const PLACES_SHOWN = 12;
 
@@ -105,9 +107,9 @@ function ChallengeDetail({ challenge, refresh }: { challenge: Challenge; refresh
       },
     ]);
   const share = () =>
-    Share.share({
-      message: `Join my Laventir challenge "${challenge.name}". In the app, open Ranks, then Challenges, and enter the code ${challenge.code}`,
-    }).catch(() => {});
+    shareText(
+      `Join my Laventir challenge "${challenge.name}". In the app, open Ranks, then Challenges, and enter the code ${challenge.code}`,
+    );
 
   return (
     <ScrollView
@@ -173,7 +175,7 @@ function ChallengeDetail({ challenge, refresh }: { challenge: Challenge; refresh
       ) : phase !== 'finished' ? (
         <Button
           title="Show places on the map"
-          onPress={() => router.navigate({ pathname: '/', params: { challenge: challenge.id } })}
+          onPress={() => router.navigate({ pathname: '/(tabs)', params: { challenge: challenge.id } })}
           icon={<Ionicons name="map-outline" size={18} color={theme.colors.onPrimary} />}
         />
       ) : null}

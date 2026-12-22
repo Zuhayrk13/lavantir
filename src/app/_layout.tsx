@@ -18,11 +18,15 @@ import { usePrefs } from '@/data/prefs';
 import { useSession } from '@/data/session';
 import { RejectedUnlocks } from '@/features/sync/SyncStatus';
 import { ThemeProvider, ToastHost, useTheme } from '@/ui';
+import { AlertHost } from '@/ui/alert';
+import { COLUMN } from '@/ui/layout';
+import { usePageColor } from '@/ui/pageColor';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
   const theme = useTheme();
+  usePageColor(theme.colors.bg);
   const status = useSession((s) => s.status);
   const prefsLoaded = usePrefs((s) => s.loaded);
   const [fontsLoaded] = useFonts({
@@ -49,11 +53,11 @@ function RootStack() {
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: theme.colors.bg },
+          contentStyle: { backgroundColor: theme.colors.bg, ...COLUMN },
           animation: 'slide_from_right',
         }}>
         <Stack.Protected guard={status === 'signed-in'}>
-          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade', contentStyle: { backgroundColor: theme.colors.bg } }} />
           <Stack.Screen name="spot/[id]" />
           <Stack.Screen name="user/[id]" />
           <Stack.Screen name="settings" />
@@ -76,11 +80,12 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Screen name="auth-callback" options={{ animation: 'fade' }} />
         <Stack.Protected guard={status !== 'signed-in'}>
-          <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(auth)" options={{ animation: 'fade', contentStyle: { backgroundColor: theme.colors.bg } }} />
         </Stack.Protected>
       </Stack>
       {status === 'signed-in' ? <RejectedUnlocks /> : null}
       <ToastHost />
+      <AlertHost />
     </>
   );
 }

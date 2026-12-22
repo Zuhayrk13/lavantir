@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Text, useTheme } from '@/ui';
+import { COLUMN } from '@/ui/layout';
 
 const QUICK = ['Already on the map', 'Not a real place', 'Private or unsafe place', 'Photos don’t show the place'];
 
@@ -29,7 +30,7 @@ export function ReasonSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={close} accessibilityLabel="Cancel" />
-        <View style={[styles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 16 }]}>
+        <View style={[styles.sheet, COLUMN, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 16 }]}>
           <Text variant="heading">{title}</Text>
           <Text variant="caption" color="textMuted">
             The person who sent it will see this reason.

@@ -178,7 +178,7 @@ function DistrictHeader({
       </Pressable>
       {open ? (
         <Pressable
-          onPress={() => router.navigate({ pathname: '/', params: { district: name } })}
+          onPress={() => router.navigate({ pathname: '/(tabs)', params: { district: name } })}
           accessibilityRole="button"
           style={({ pressed }) => ({
             flexDirection: 'row',
