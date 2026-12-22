@@ -3,14 +3,11 @@ import { create } from 'zustand';
 import { readJson, writeJson } from './mock/storage';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-/** standard: 3D Mapbox Standard with buildings and landmarks. satellite: real imagery with 3D terrain. */
-export type MapStyleName = 'standard' | 'satellite';
 /** auto follows the real time of day in Mauritius. */
 export type LightMode = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
 
 export type Prefs = {
   themeMode: ThemeMode;
-  mapStyle: MapStyleName;
   lightMode: LightMode;
   /** Slowly circle around a spot after flying to it. */
   orbit: boolean;
@@ -20,7 +17,6 @@ export type Prefs = {
 
 const DEFAULTS: Prefs = {
   themeMode: 'system',
-  mapStyle: 'standard',
   lightMode: 'auto',
   orbit: true,
   haptics: true,

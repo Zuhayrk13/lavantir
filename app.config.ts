@@ -10,7 +10,7 @@ const config: ExpoConfig = {
   slug: 'laventir',
   // Updates only reach builds with the same version. Raise it whenever native code changes
   // (a new native package, permission, icon or plugin), then make new builds.
-  version: '1.2.0',
+  version: '1.3.0',
   runtimeVersion: { policy: 'appVersion' },
   updates: { url: `https://u.expo.dev/${PROJECT_ID}` },
   orientation: 'portrait',
@@ -43,7 +43,7 @@ const config: ExpoConfig = {
     'expo-font',
     // Dev server QR codes always open the development app.
     ['expo-dev-client', { addGeneratedScheme: IS_DEV }],
-    '@rnmapbox/maps',
+    '@maplibre/maplibre-react-native',
     ['expo-secure-store', { configureAndroidBackup: false, faceIDPermission: false }],
     [
       'expo-location',

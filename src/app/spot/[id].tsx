@@ -27,7 +27,6 @@ import { distanceMeters, formatDistance, UNLOCK_RANGE_M } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
 import { Avatar, Button, Card, CATEGORY_ICONS, Chip, EmptyScreen, palette, SpotImage, Text, useTheme } from '@/ui';
 import { goBack } from '@/lib/goBack';
-import { useContentWidth } from '@/ui/layout';
 
 const HERO = 400;
 /** How far the page slides over the picture. The title has to stay above it. */
@@ -47,7 +46,6 @@ export default function SpotScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const width = useContentWidth();
   const { data: spot, loading } = useSpot(id);
   const { data: spots = [] } = useSpots();
   const { data: restaurants = [] } = useRestaurants(id);
@@ -95,7 +93,7 @@ export default function SpotScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
       <Animated.View style={[styles.hero, heroStyle]}>
-        <SpotImage spot={spot} height={HERO} width={width} radius={0} attribution creditTop={insets.top + 62} shade zoom={15.6} />
+        <SpotImage spot={spot} height={HERO} radius={0} shade />
       </Animated.View>
 
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
@@ -223,7 +221,7 @@ export default function SpotScreen() {
                     {p.imageUris?.[0] ? (
                       <Image source={{ uri: p.imageUris[0] }} style={{ width: 220, height: 160, borderRadius: 18 }} contentFit="cover" />
                     ) : (
-                      <SpotImage spot={{ ...spot, id: p.id }} height={160} width={220} radius={18} zoom={14.8} />
+                      <SpotImage spot={{ ...spot, id: p.id }} height={160} radius={18} />
                     )}
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Avatar user={p.author} size={24} />
@@ -322,7 +320,6 @@ export default function SpotScreen() {
         <RoundButton
           icon={isSaved ? 'bookmark' : 'bookmark-outline'}
           label={isSaved ? 'Remove from saved' : 'Save'}
-          color={isSaved ? palette.coral : undefined}
           onPress={() => {
             haptics.light();
             saved.toggle(spot.id);
@@ -349,5 +346,5 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   topButtons: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
-  round: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  round: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
@@ -16,13 +15,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { aerialImageUrl } from '@/lib/spotImage';
-import { Button, palette, Text } from '@/ui';
+import { Button, HeroArt, palette, Text } from '@/ui';
 import { COLUMN } from '@/ui/layout';
 import { androidAppUrl } from '@/lib/androidApp';
-
-/** Le Morne Brabant and its lagoon from above. */
-const HERO_CENTER: [number, number] = [57.318, -20.46];
 
 const FEATURES: { icon: ComponentProps<typeof Ionicons>['name']; title: string; text: string }[] = [
   { icon: 'map', title: 'Bring the island to life', text: 'Visit a spot and watch it light up on your 3D map.' },
@@ -33,9 +28,8 @@ const FEATURES: { icon: ComponentProps<typeof Ionicons>['name']; title: string; 
 export default function Welcome() {
   const insets = useSafeAreaInsets();
   const appUrl = androidAppUrl();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const drift = useSharedValue(0);
-  const uri = aerialImageUrl('welcome-hero', HERO_CENTER, { width: Math.min(width, 640), height: Math.min(height, 1280), zoom: 12.6 });
 
   useEffect(() => {
     drift.value = withRepeat(withTiming(1, { duration: 24000, easing: Easing.inOut(Easing.sin) }), -1, true);
@@ -47,12 +41,12 @@ export default function Welcome() {
   return (
     <View style={[styles.fill, { backgroundColor: palette.forest, overflow: 'hidden' }]}>
       <Animated.View style={[StyleSheet.absoluteFill, heroStyle]}>
-        <LinearGradient colors={[palette.lagoon, palette.lagoonDeep, palette.forest]} style={StyleSheet.absoluteFill} />
-        {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={800} /> : null}
+        <HeroArt />
       </Animated.View>
       <LinearGradient
-        colors={['rgba(3,20,22,0.62)', 'rgba(3,20,22,0.5)', 'rgba(3,20,22,0.12)', 'rgba(5,30,28,0.8)', 'rgba(5,30,28,0.96)']}
-        locations={[0, 0.24, 0.42, 0.6, 1]}
+        colors={['rgba(3,20,22,0.62)', 'rgba(3,20,22,0.52)', 'rgba(3,20,22,0.12)', 'rgba(5,30,28,0.78)', 'rgba(5,30,28,0.96)']}
+        // Short screens have no room for the bare picture between the title and the list.
+        locations={height < 720 ? [0, 0.28, 0.36, 0.44, 1] : [0, 0.24, 0.42, 0.6, 1]}
         style={StyleSheet.absoluteFill}
       />
       <View style={[styles.fill, styles.content, COLUMN, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>

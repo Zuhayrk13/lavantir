@@ -116,7 +116,7 @@ export function SpotSheet({
             extra={{ icon: 'expand-outline', label: 'Details', onPress: () => router.push(spotHref(spot.id)) }}
           />
 
-          <SpotImage spot={spot} height={210} width={600} attribution shade />
+          <SpotImage spot={spot} height={210} shade />
           <Text>{spot.description}</Text>
 
           {restaurants.length > 0 ? (

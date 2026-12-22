@@ -47,7 +47,7 @@ function PostGrid({ posts, spots, width }: { posts: FeedPost[]; spots: Spot[]; w
               {p.imageUris?.[0] ? (
                 <Image source={{ uri: p.imageUris[0] }} style={{ width: size, height: size }} contentFit="cover" />
               ) : spot ? (
-                <SpotImage spot={{ ...spot, id: p.id }} height={size} width={size} radius={0} zoom={15} />
+                <SpotImage spot={{ ...spot, id: p.id }} height={size} radius={0} />
               ) : null}
             </Pressable>
           </Animated.View>

@@ -1,11 +1,6 @@
-import type { LightMode, MapStyleName } from '@/data/prefs';
+import type { LightMode } from '@/data/prefs';
 
 export type LightPreset = 'dawn' | 'day' | 'dusk' | 'night';
-
-export const STYLE_URLS: Record<MapStyleName, string> = {
-  standard: 'mapbox://styles/mapbox/standard',
-  satellite: 'mapbox://styles/mapbox/standard-satellite',
-};
 
 /** Mauritius is UTC+4 all year (no daylight saving). */
 export function mauritiusHour(date: Date): number {
@@ -21,13 +16,6 @@ export function lightPresetFor(mode: LightMode, date = new Date()): LightPreset 
   if (h >= 17.5 && h < 19) return 'dusk';
   return 'night';
 }
-
-/**
- * Water colour for the Standard style. The world mask uses the same colour so the open sea
- * blends into it and nothing outside Mauritius shows.
- */
-export const WATER_COLOR = '#74c6dc';
-export const SATELLITE_SEA = '#0b2e45';
 
 export const LIGHT_LABEL: Record<LightMode, string> = {
   auto: 'Live light',

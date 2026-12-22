@@ -215,7 +215,7 @@ export function PostCard({ post, spot }: { post: FeedPost; spot: Spot | undefine
           {post.imageUris?.length ? (
             <PhotoPager uris={post.imageUris} />
           ) : spot ? (
-            <SpotImage spot={{ ...spot, id: post.id }} height={MEDIA_HEIGHT} width={600} radius={0} zoom={15} attribution />
+            <SpotImage spot={{ ...spot, id: post.id }} height={MEDIA_HEIGHT} radius={0} />
           ) : (
             <View style={{ height: MEDIA_HEIGHT, backgroundColor: post.gradient[0] }} />
           )}

@@ -6,7 +6,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimens
 import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { LightMode, MapStyleName } from '@/data/prefs';
+import type { LightMode } from '@/data/prefs';
 import type { Spot } from '@/data/types';
 import { CATEGORY_LABEL, CATEGORY_ORDER, type MapFilter } from '@/lib/categories';
 import { haptics } from '@/lib/haptics';
@@ -119,8 +119,6 @@ export function MapOverlay({
   onPickSpot,
   onRecenter,
   onLocate,
-  mapStyle,
-  onToggleStyle,
   lightMode,
   onCycleLight,
   touring,
@@ -146,8 +144,6 @@ export function MapOverlay({
   onPickSpot(spot: Spot): void;
   onRecenter(): void;
   onLocate(): void;
-  mapStyle: MapStyleName;
-  onToggleStyle(): void;
   lightMode: LightMode;
   onCycleLight(): void;
   touring: boolean;
@@ -165,7 +161,7 @@ export function MapOverlay({
   const wide = useIsWide();
   const { width, height } = useWindowDimensions();
   // Browser bars and small phones leave little height: two columns, so the buttons stay clear of the search bar.
-  const short = height - controlsBottom < 6 * 46 + 5 * 10 + insets.top + 120;
+  const short = height - controlsBottom < 5 * 46 + 4 * 10 + insets.top + 120;
   const [query, setQueryState] = useState('');
   const setQuery = (text: string) => {
     setQueryState(text);
@@ -233,7 +229,7 @@ export function MapOverlay({
                       onPickSpot(s);
                     }}
                     style={({ pressed }) => [styles.result, pressed && { opacity: 0.6 }]}>
-                    <SpotImage spot={s} height={40} width={40} radius={10} style={{ width: 40 }} zoom={15.6} />
+                    <SpotImage spot={s} height={40} radius={10} style={{ width: 40 }} />
                     <View style={{ flex: 1 }}>
                       <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
                         {s.name}
@@ -289,11 +285,6 @@ export function MapOverlay({
           entering={FadeInRight.springify()}
           exiting={FadeOutRight.duration(160)}
           style={[styles.controls, short && styles.controlsShort, { bottom: controlsBottom }]}>
-          <ControlButton
-            icon={mapStyle === 'satellite' ? 'map-outline' : 'earth-outline'}
-            label={mapStyle === 'satellite' ? 'Switch to 3D map' : 'Switch to satellite'}
-            onPress={onToggleStyle}
-          />
           <ControlButton icon={LIGHT_ICON[lightMode]} label="Change map lighting" onPress={onCycleLight} />
           {placesHidden ? null : (
             <ControlButton icon={touring ? 'stop' : 'play'} label={touring ? 'Stop island tour' : 'Start island tour'} onPress={onTour} active={touring} />

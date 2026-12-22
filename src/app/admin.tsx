@@ -6,6 +6,7 @@ import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IslandMap } from '@/features/island/IslandMap';
 import { useAdminActions, useAdminQueues, useSession, useSpot, useUser } from '@/data/hooks';
 import type { AdminReport } from '@/data/repositories';
 import type { LngLat, Restaurant, Spot } from '@/data/types';
@@ -50,6 +51,7 @@ function Submitter({ id }: { id?: string }) {
 }
 
 function SpotReview({ spot, onReject }: { spot: Spot; onReject(): void }) {
+  const theme = useTheme();
   const { reviewSpot } = useAdminActions();
   return (
     <Card style={{ gap: 10 }}>
@@ -68,11 +70,25 @@ function SpotReview({ spot, onReject }: { spot: Spot; onReject(): void }) {
         <Submitter id={spot.createdBy} />
       </View>
       {spot.description ? <Text>{spot.description}</Text> : null}
-      <Pressable onPress={() => openInMaps(spot.coordinate, spot.name)} accessibilityRole="button">
-        <SpotImage spot={{ ...spot, photoUrls: undefined }} height={130} width={500} zoom={15.5} attribution />
-        <Text variant="caption" color="primary" style={{ marginTop: 6 }}>
-          Where the pin is · open in Maps to check
-        </Text>
+      <Pressable
+        onPress={() => openInMaps(spot.coordinate, spot.name)}
+        accessibilityRole="button"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <IslandMap
+          spots={[spot]}
+          discoveredIds={new Set([spot.id])}
+          highlight={spot.id}
+          width={84}
+          colors={theme.dark ? { land: '#2C3535', border: '#3D4848' } : { land: '#D9DEDD', border: '#C2CACA' }}
+        />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text variant="caption" color="textMuted">
+            {spot.coordinate[1].toFixed(5)}, {spot.coordinate[0].toFixed(5)}
+          </Text>
+          <Text variant="caption" color="primary">
+            Open the pin in Maps to check it from above
+          </Text>
+        </View>
       </Pressable>
       <View style={styles.actions}>
         <Button title="Reject" variant="secondary" onPress={onReject} style={{ flex: 1 }} />
@@ -159,7 +175,7 @@ function VerifyRow({ spot, onRemove }: { spot: Spot; onRemove(): void }) {
   return (
     <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10 }}>
       <Pressable onPress={() => openInMaps(spot.coordinate, spot.name)} accessibilityLabel={`Check ${spot.name} in Maps`}>
-        <SpotImage spot={spot} height={64} width={64} radius={12} zoom={15.5} style={{ width: 64 }} />
+        <SpotImage spot={spot} height={64} radius={12} style={{ width: 64 }} />
       </Pressable>
       <Pressable style={{ flex: 1 }} onPress={() => router.push(spotHref(spot.id))}>
         <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>

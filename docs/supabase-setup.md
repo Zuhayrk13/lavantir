@@ -17,7 +17,7 @@ In the Supabase dashboard, open **Project Settings → API Keys** (older dashboa
 - the **Project URL** (looks like `https://abcdefgh.supabase.co`)
 - the **anon / publishable** key
 
-Add them to your `.env` next to the Mapbox token:
+Copy `.env.example` to `.env` and add them:
 
 ```
 EXPO_PUBLIC_SUPABASE_URL=https://abcdefgh.supabase.co

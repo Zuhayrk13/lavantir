@@ -6,25 +6,10 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('crypto').randomUUID() }));
 
-jest.mock('@rnmapbox/maps', () => {
+jest.mock('@maplibre/maplibre-react-native', () => {
   const React = require('react');
   const Stub = ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children);
-  const Camera = React.forwardRef(() => null);
-  return {
-    __esModule: true,
-    default: {
-      setAccessToken: jest.fn(),
-      MapView: Stub,
-      Camera,
-      RasterDemSource: Stub,
-      Terrain: Stub,
-      Atmosphere: Stub,
-      ShapeSource: Stub,
-      FillLayer: Stub,
-      LocationPuck: Stub,
-      MarkerView: Stub,
-    },
-  };
+  return { __esModule: true, Map: Stub, Camera: () => null, GeoJSONSource: Stub, Layer: () => null, Marker: Stub };
 });
 
 jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));

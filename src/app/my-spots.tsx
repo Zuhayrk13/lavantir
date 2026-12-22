@@ -48,7 +48,7 @@ export default function MySpotsScreen() {
           return (
             <Pressable key={s.id} onPress={() => s.status !== 'rejected' && router.push(spotHref(s.id))}>
               <Card style={{ flexDirection: 'row', gap: 12, padding: 10, alignItems: 'center' }}>
-                <SpotImage spot={s} height={72} width={72} radius={12} style={{ width: 72 }} />
+                <SpotImage spot={s} height={72} radius={12} style={{ width: 72 }} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text variant="heading" style={{ fontSize: 15 }}>
                     {s.name}

@@ -24,6 +24,8 @@ again after every change.
 
 ## What is different in a browser
 
+- The mountains are raised in 3D. The phone app shades them instead, because its map library cannot raise them.
+  Slow computers get the shaded version too.
 - It needs a connection to open. Only the phone app opens without signal.
 - Browsers give a less exact position than the app, and computers are often far off. The 200 m rule is the same.
 - On iPhone: Share > Add to Home Screen puts Laventir there with its own icon.

@@ -1,34 +1,38 @@
-import Mapbox from '@rnmapbox/maps';
-import type { Marker } from 'mapbox-gl';
-import { useEffect, useRef, type ComponentProps, type ComponentType, type Ref } from 'react';
+import { Marker } from 'maplibre-gl';
+import { useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
-type Props = ComponentProps<typeof Mapbox.MarkerView>;
+import { BrowserMapContext } from './MapCanvas.web';
+import type { MapMarkerProps } from './mapTypes';
 
-// The library's types describe the phone version, where the ref is a different object.
-const MarkerView = Mapbox.MarkerView as unknown as ComponentType<Props & { ref: Ref<Marker> }>;
-
-/** Makes markers in the browser map behave like on the phone. */
-export function MapMarker(props: Props) {
-  const ref = useRef<Marker>(null);
-  const passive = props.pointerEvents === 'none';
+/** Any view, fixed to a place on the map. */
+export function MapMarker({ coordinate, anchor = 'center', selected = false, passive = false, children }: MapMarkerProps) {
+  const map = useContext(BrowserMapContext);
+  const [lng, lat] = coordinate;
+  // A pin never fades when a hill is in front of it.
+  const [marker] = useState(() =>
+    new Marker({ element: document.createElement('div'), anchor, opacityWhenCovered: '1' }).setLngLat([lng, lat]),
+  );
 
   useEffect(() => {
-    const marker = ref.current;
-    if (!marker) return;
-    // Pins never fade when a hill is in front of them.
-    marker.setOccludedOpacity(1);
+    if (!map) return;
+    marker.addTo(map);
     // A tap on a pin is not also a tap on the map behind it, which would close the place again.
     const stop = (e: Event) => e.stopPropagation();
     const element = marker.getElement();
     element.addEventListener('click', stop);
-    return () => element.removeEventListener('click', stop);
-  }, []);
+    return () => {
+      element.removeEventListener('click', stop);
+      marker.remove();
+    };
+  }, [map, marker]);
+  useEffect(() => void marker.setLngLat([lng, lat]), [marker, lng, lat]);
   useEffect(() => {
-    const style = ref.current?.getElement().style;
-    if (!style) return;
-    style.zIndex = props.isSelected ? '2' : passive ? '1' : '0';
+    const style = marker.getElement().style;
+    style.width = 'max-content';
+    style.zIndex = selected ? '2' : passive ? '1' : '0';
     style.pointerEvents = passive ? 'none' : 'auto';
-  }, [props.isSelected, passive]);
+  }, [marker, selected, passive]);
 
-  return <MarkerView {...props} ref={ref} />;
+  return createPortal(children, marker.getElement());
 }

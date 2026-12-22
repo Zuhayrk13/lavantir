@@ -38,12 +38,10 @@ account is an admin, so you can try the review screens.
    npm install
    ```
 3. (Optional) Connect Supabase: see [docs/supabase-setup.md](docs/supabase-setup.md).
-4. Create a free [Mapbox](https://account.mapbox.com) account, copy your **default
-   public token** (it starts with `pk.`), then:
-   ```bash
-   cp .env.example .env
-   ```
-   and paste the token after `EXPO_PUBLIC_MAPBOX_TOKEN=`.
+The map needs no account or key. It uses [MapLibre](https://maplibre.org) with free maps from
+[OpenFreeMap](https://openfreemap.org) (OpenStreetMap data), drawn in Laventir's own style
+(`src/features/map/basemap.ts`). The mountains come from `public/heights`, made by `scripts/make-heights.py`.
+The credits on the map must stay visible.
 
 ## Running on your phone
 
@@ -55,7 +53,6 @@ reload instantly.
 **Option A: build in the cloud with EAS (no Android Studio or Xcode needed)**
 ```bash
 npx eas-cli@latest login
-npx eas-cli@latest env:create --name EXPO_PUBLIC_MAPBOX_TOKEN --value pk.your-token --environment development --visibility plaintext
 npx eas-cli@latest build --profile development --platform android
 ```
 Install the APK from the link EAS gives you, then start the dev server and scan the QR code:

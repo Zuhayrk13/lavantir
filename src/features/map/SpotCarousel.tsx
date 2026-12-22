@@ -120,7 +120,7 @@ export const SpotCarousel = forwardRef<
               transform: [{ scale: pressed ? 0.98 : 1 }],
             },
           ]}>
-          <SpotImage spot={item} height={92} width={88} radius={16} style={{ width: cardWidth < 270 ? 64 : 88 }} zoom={15.6} />
+          <SpotImage spot={item} height={92} radius={16} style={{ width: cardWidth < 270 ? 64 : 88 }} />
           <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
             <View style={styles.row}>
               <Ionicons name={CATEGORY_ICONS[item.category]} size={12} color={theme.colors.primary} />

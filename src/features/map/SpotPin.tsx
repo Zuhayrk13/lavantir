@@ -22,9 +22,6 @@ const GROUP = 46;
  * pins (GROUP_PX in cluster.ts). Otherwise a tap on one place opens its neighbour.
  */
 const MARKER_WIDTH = 56;
-/** The pin tip is at the bottom of the marker. */
-export const PIN_ANCHOR = { x: 0.5, y: 1 };
-export const LABEL_ANCHOR = { x: 0.5, y: 0 };
 
 export function SpotPin({
   spot,

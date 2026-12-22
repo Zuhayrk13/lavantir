@@ -4,7 +4,7 @@ import Svg, { Circle, Defs, G, Path, Text as SvgText, TextPath } from 'react-nat
 
 import type { Spot, SpotCategory } from '@/data/types';
 import { CATEGORY_SINGULAR } from '@/lib/categories';
-import { CATEGORY_ICONS } from '@/ui/GradientImage';
+import { CATEGORY_ICONS } from '@/ui/categoryIcons';
 import { fonts } from '@/ui/theme/tokens';
 
 /** Dark enough to read on paper. */

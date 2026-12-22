@@ -186,7 +186,7 @@ export default function NewPostScreen() {
           </Text>
           {spot ? (
             <Animated.View entering={FadeIn} style={[styles.selected, { backgroundColor: theme.colors.surface, borderColor: theme.colors.primary }]}>
-              <SpotImage spot={spot} height={52} width={52} radius={12} style={{ width: 52 }} zoom={15.6} />
+              <SpotImage spot={spot} height={52} radius={12} style={{ width: 52 }} />
               <View style={{ flex: 1 }}>
                 <Text variant="heading" style={{ fontSize: 15 }}>
                   {spot.name}

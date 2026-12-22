@@ -36,7 +36,7 @@ export function PlaceRow({
         paddingHorizontal: 16,
         opacity: pressed ? 0.6 : 1,
       })}>
-      <SpotImage spot={spot} height={52} width={52} radius={12} style={{ width: 52 }} zoom={15.6} />
+      <SpotImage spot={spot} height={52} radius={12} style={{ width: 52 }} />
       <View style={{ flex: 1 }}>
         <Text variant="heading" numberOfLines={1} style={{ fontSize: 15 }}>
           {spot.name}

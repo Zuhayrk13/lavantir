@@ -48,23 +48,24 @@
       textarea:focus {
         outline: none;
       }
-      /* Mapbox's logo and credits must stay visible: above the cards on phones, in the corner on computers. */
-      #island-map .mapboxgl-ctrl-bottom-left {
-        bottom: 216px;
-      }
-      #island-map .mapboxgl-ctrl-bottom-right {
-        bottom: 216px;
+      /* The map's credits must stay visible: above the cards on phones, in the corner on computers. */
+      .maplibregl-map .maplibregl-ctrl-bottom-right {
+        bottom: var(--credit-bottom, 6px);
         right: auto;
-        left: 96px;
+        left: 0;
+      }
+      .maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+        float: left;
+        margin: 0 0 0 10px;
+        max-width: 250px;
+        font: 11px/1.4 system-ui, sans-serif;
       }
       @media (min-width: 900px) {
-        #island-map .mapboxgl-ctrl-bottom-left {
-          bottom: 4px;
+        #island-map .maplibregl-map .maplibregl-ctrl-bottom-right {
+          bottom: 8px;
         }
-        #island-map .mapboxgl-ctrl-bottom-right {
-          bottom: 0;
-          right: 0;
-          left: auto;
+        .maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+          max-width: 380px;
         }
       }
     </style>

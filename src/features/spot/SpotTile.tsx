@@ -27,7 +27,7 @@ export function SpotTile({
       accessibilityRole="button"
       accessibilityLabel={spot.name}
       style={({ pressed }) => ({ width, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <SpotImage spot={spot} height={height} width={width} radius={20} shade zoom={15.4} />
+      <SpotImage spot={spot} height={height} radius={20} shade />
       <View style={styles.overlay} pointerEvents="none">
         {discovered !== undefined ? (
           <View style={[styles.badge, { backgroundColor: discovered ? palette.lagoonDeep : 'rgba(0,0,0,0.45)' }]}>

@@ -137,20 +137,6 @@ export default function SettingsScreen() {
 
         <View style={{ gap: 8 }}>
           <Text variant="label" color="textMuted" style={{ paddingHorizontal: 4 }}>
-            Map style
-          </Text>
-          <Segmented
-            options={[
-              { key: 'standard', label: '3D map' },
-              { key: 'satellite', label: 'Satellite' },
-            ]}
-            value={prefs.mapStyle}
-            onChange={(v) => prefs.set('mapStyle', v)}
-          />
-        </View>
-
-        <View style={{ gap: 8 }}>
-          <Text variant="label" color="textMuted" style={{ paddingHorizontal: 4 }}>
             Map lighting
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -233,7 +219,7 @@ export default function SettingsScreen() {
             <Row icon="logo-android" title="Get the Android app" subtitle="Also works without signal" onPress={() => Linking.openURL(appUrl)} />
           ) : null}
           <Row icon="information-circle-outline" title="Laventir" subtitle={`Version ${Constants.expoConfig?.version ?? '1.0.0'} · "adventure" in Kreol`} />
-          <Row icon="image-outline" title="Spot photos" subtitle="Aerial imagery © Mapbox © Maxar" />
+          <Row icon="map-outline" title="Map" subtitle="OpenFreeMap © OpenMapTiles, data from OpenStreetMap. Heights: Mapzen, SRTM" />
           <Row icon="location-outline" title="Places" subtitle="© OpenStreetMap contributors" />
           {isDemoMode() ? (
             <Row icon="cloud-offline-outline" title="Demo mode" subtitle="Not connected to the online database. Everything stays on this phone." last />

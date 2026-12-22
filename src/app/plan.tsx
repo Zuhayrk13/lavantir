@@ -234,7 +234,7 @@ function Stop({ stop: { spot, visitMinutes }, number, at, saved }: { stop: PlanS
         </Text>
       </View>
       <Card style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 }}>
-        <SpotImage spot={spot} height={58} width={58} radius={14} style={{ width: 58 }} zoom={15.6} />
+        <SpotImage spot={spot} height={58} radius={14} style={{ width: 58 }} />
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text variant="heading" numberOfLines={1} style={{ fontSize: 15, flexShrink: 1 }}>
