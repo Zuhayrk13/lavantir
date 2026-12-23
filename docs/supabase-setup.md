@@ -62,7 +62,7 @@ the app send unlocks that were made without signal, with the time people were re
 those unlocks still arrive, but count as made at the moment the phone got signal back.
 
 **If a command doesn't work,** do it by hand instead. In the dashboard, open **SQL Editor**. Paste
-and run each file from `supabase/migrations/` in order of their number (`…01_core` to `…07_offline_unlocks`),
+and run each file from `supabase/migrations/` in order of their number (`…01_core` to `…08_sponsored_posts`),
 then `supabase/seed/places.sql`.
 
 Do not run `supabase config push`. The settings in `supabase/config.jsonc` are for local testing and

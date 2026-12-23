@@ -73,6 +73,32 @@ export interface FeedPost {
   imageUris?: string[];
 }
 
+/** What the button of a sponsored post does. The app writes the label itself. */
+export type SponsoredAction = 'website' | 'menu' | 'book' | 'whatsapp' | 'call';
+
+/** A small ad from a local business, always marked "Sponsored". */
+export interface SponsoredPost {
+  id: string;
+  businessName: string;
+  body: string;
+  photoUrl: string;
+  action: SponsoredAction;
+  /** https:// address, or a phone number like +23051234567. */
+  target: string;
+  /** The place it is near. Without one it only appears in the feed. */
+  spotId?: string;
+  /** First and last day it runs, YYYY-MM-DD in Mauritius. */
+  startsOn: string;
+  endsOn: string;
+  paused: boolean;
+}
+
+/** For admins: how often it was seen and tapped, at most once a day per phone. */
+export interface SponsoredReport extends SponsoredPost {
+  views: number;
+  taps: number;
+}
+
 export interface UserStats {
   discoveredSpotIds: string[];
   followers: number;

@@ -9,6 +9,8 @@ import type {
   FeedPost,
   Restaurant,
   ReviewStatus,
+  SponsoredAction,
+  SponsoredPost,
   Spot,
   SpotCategory,
   User,
@@ -243,6 +245,34 @@ export function standingFromRow(baseUrl: string, row: StandingRow): ChallengeSta
   };
 }
 
+export type SponsoredRow = {
+  id: string;
+  business_name: string;
+  body: string;
+  photo_path: string;
+  action: SponsoredAction;
+  target: string;
+  spot_id: string | null;
+  starts_on: string;
+  ends_on: string;
+  paused: boolean;
+};
+
+export function sponsoredFromRow(baseUrl: string, row: SponsoredRow): SponsoredPost {
+  return {
+    id: row.id,
+    businessName: row.business_name,
+    body: row.body,
+    photoUrl: publicUrl(baseUrl, 'post-photos', row.photo_path)!,
+    action: row.action,
+    target: row.target,
+    spotId: row.spot_id ?? undefined,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    paused: row.paused,
+  };
+}
+
 type ErrorLike = { message?: string; code?: string; status?: number; name?: string };
 
 export function authErrorFrom(error: ErrorLike): AuthError {
@@ -279,6 +309,7 @@ const FRIENDLY: [RegExp, string][] = [
   [/no_places/, 'Choose at least one place.'],
   [/admins only/, 'Only admins can do this.'],
   [/too_old/, 'This unlock was made too long ago. Unlocks without signal are kept for three days.'],
+  [/sponsored.*schema cache/i, 'The online database needs its latest update first. See docs/sponsored-posts.md.'],
   [/not_signed_in|JWT/i, 'Please log in again.'],
 ];
 

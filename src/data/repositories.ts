@@ -8,6 +8,8 @@ import type {
   LeaderboardEntry,
   LngLat,
   Restaurant,
+  SponsoredPost,
+  SponsoredReport,
   Spot,
   SpotCategory,
   User,
@@ -239,6 +241,24 @@ export interface ChallengeRepository {
   removeMember(id: string, userId: string): Promise<void>;
 }
 
+export type SponsoredInput = Omit<SponsoredPost, 'id' | 'photoUrl' | 'paused'> & {
+  /** A new local photo. Left out when an existing ad keeps its photo. */
+  photoUri?: string;
+};
+
+export interface SponsoredRepository {
+  /** Ads running today. */
+  active(): Promise<SponsoredPost[]>;
+  /** Adds one view or tap to today's total. Never says who. */
+  count(id: string, tapped: boolean): Promise<void>;
+  /** Admins only, like everything below: every ad with its numbers, newest first. */
+  all(): Promise<SponsoredReport[]>;
+  /** Adds an ad, or changes the one with this id. */
+  save(userId: string, input: SponsoredInput, id?: string): Promise<void>;
+  setPaused(id: string, paused: boolean): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
 export interface LeaderboardRepository {
   list(): Promise<LeaderboardEntry[]>;
 }
@@ -256,6 +276,7 @@ export interface Repositories {
   moderation: ModerationRepository;
   admin: AdminRepository;
   challenges: ChallengeRepository;
+  sponsored: SponsoredRepository;
   /** Sends what was done without signal. Only for backends that need a connection. */
   sync?(userId: string): Promise<void>;
 }

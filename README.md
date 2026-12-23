@@ -29,6 +29,7 @@ account is an admin, so you can try the review screens.
 
 - Database tables, security rules and functions: `supabase/migrations/`
 - Places: `supabase/seed/places.sql`, made by `npm run import:places` from the hand-picked list in `scripts/places/`
+- Ads from local businesses: [docs/sponsored-posts.md](docs/sponsored-posts.md)
 
 ## Setup
 

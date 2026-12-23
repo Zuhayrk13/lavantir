@@ -4,6 +4,7 @@ import * as Linking from 'expo-linking';
 import { AuthError, OfflineError, RefusedError, type Repositories, type UserListName } from '@/data/repositories';
 import type { Discovery, LeaderboardEntry, User } from '@/data/types';
 import { parseAuthLink } from '@/lib/authLink';
+import { mauritiusDay } from '@/lib/sponsored';
 import { compressPhoto, photoPath, readBytes } from '@/lib/upload';
 
 import { getSupabase } from './client';
@@ -15,6 +16,7 @@ import {
   postFromFeedRow,
   reportFromRow,
   restaurantFromRow,
+  sponsoredFromRow,
   spotFromRow,
   SPOT_COLUMNS,
   standingFromRow,
@@ -26,12 +28,14 @@ import {
   type FeedRow,
   type ProfileRow,
   type RestaurantRow,
+  type SponsoredRow,
   type SpotRow,
   type StandingRow,
 } from './mappers';
 
 const PROFILE_COLUMNS = 'id, display_name, bio, avatar_path, avatar_color';
 const RESTAURANT_COLUMNS = 'id, spot_id, name, cuisine, price_level, note, lng, lat, status, rejection_reason, created_by';
+const SPONSORED_COLUMNS = 'id, business_name, body, photo_path, action, target, spot_id, starts_on, ends_on, paused';
 const FEED_PAGE = 20;
 const SPOT_PAGE = 1000;
 /** Where emailed links send people back to (must be in Supabase's allowed redirect URLs). */
@@ -435,6 +439,60 @@ export function createSupabaseRepositories(config: SupabaseConfig, client: Supab
           update.lat = coordinate[1];
         }
         must(await db.from('spots').update(update).eq('id', spotId));
+      },
+    },
+
+    sponsored: {
+      async active() {
+        const today = mauritiusDay();
+        // Admins can read every ad, so ask for the running ones only.
+        const rows = must(
+          await db.from('sponsored_posts').select(SPONSORED_COLUMNS).eq('paused', false).lte('starts_on', today).gte('ends_on', today).order('created_at'),
+        ) as SponsoredRow[];
+        return rows.map((r) => sponsoredFromRow(base, r));
+      },
+      async count(id, tapped) {
+        must(await db.rpc('count_sponsored', { p_id: id, p_tap: tapped }));
+      },
+      async all() {
+        const rows = must(
+          await db.from('sponsored_posts').select(`${SPONSORED_COLUMNS}, sponsored_daily(views, taps)`).order('created_at', { ascending: false }),
+        ) as (SponsoredRow & { sponsored_daily: { views: number; taps: number }[] })[];
+        return rows.map((r) => ({
+          ...sponsoredFromRow(base, r),
+          views: r.sponsored_daily.reduce((n, d) => n + d.views, 0),
+          taps: r.sponsored_daily.reduce((n, d) => n + d.taps, 0),
+        }));
+      },
+      async save(userId, { photoUri, ...input }, id) {
+        const [path] = photoUri ? await uploadPhotos('post-photos', userId, [photoUri]) : [];
+        if (!path && !id) throw new Error('Add a photo.');
+        const row = {
+          business_name: input.businessName,
+          body: input.body,
+          action: input.action,
+          target: input.target,
+          spot_id: input.spotId ?? null,
+          starts_on: input.startsOn,
+          ends_on: input.endsOn,
+          ...(path ? { photo_path: path } : null),
+        };
+        try {
+          if (!id) return void must(await db.from('sponsored_posts').insert(row));
+          const before = must(await db.from('sponsored_posts').select('photo_path').eq('id', id).single()) as { photo_path: string };
+          must(await db.from('sponsored_posts').update(row).eq('id', id));
+          if (path) await db.storage.from('post-photos').remove([before.photo_path]);
+        } catch (e) {
+          if (path) await db.storage.from('post-photos').remove([path]);
+          throw e;
+        }
+      },
+      async setPaused(id, paused) {
+        must(await db.from('sponsored_posts').update({ paused }).eq('id', id));
+      },
+      async remove(id) {
+        const gone = must(await db.from('sponsored_posts').delete().eq('id', id).select('photo_path')) as { photo_path: string }[];
+        if (gone.length) await db.storage.from('post-photos').remove(gone.map((g) => g.photo_path));
       },
     },
 

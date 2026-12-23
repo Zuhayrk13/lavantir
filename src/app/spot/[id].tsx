@@ -27,6 +27,9 @@ import { distanceMeters, formatDistance, UNLOCK_RANGE_M } from '@/lib/geo';
 import { haptics } from '@/lib/haptics';
 import { Avatar, Button, Card, CATEGORY_ICONS, Chip, EmptyScreen, palette, SpotImage, Text, useTheme } from '@/ui';
 import { goBack } from '@/lib/goBack';
+import { nearestAd } from '@/lib/sponsored';
+import { SponsoredCard } from '@/features/sponsored/SponsoredCard';
+import { useSponsored } from '@/features/sponsored/useSponsored';
 
 const HERO = 400;
 /** How far the page slides over the picture. The title has to stay above it. */
@@ -82,6 +85,7 @@ export default function SpotScreen() {
     [spot, spots],
   );
   const posts = feed.filter((p) => p.spotId === id);
+  const partner = nearestAd(useSponsored(), spot ?? undefined, spots);
   const { data: explorers = [] } = useSpotExplorers(id);
 
   if (!spot) return <EmptyScreen loading={loading} message="This place does not exist, or it is not on the map any more." />;
@@ -292,6 +296,15 @@ export default function SpotScreen() {
               </Pressable>
             ) : null}
           </View>
+
+          {partner ? (
+            <View style={{ gap: 10 }}>
+              <Text variant="label" color="textMuted">
+                Partner nearby
+              </Text>
+              <SponsoredCard key={partner.id} ad={partner} near={spots.find((s) => s.id === partner.spotId)?.name} compact />
+            </View>
+          ) : null}
 
           <View style={{ gap: 10 }}>
             <Text variant="label" color="textMuted">

@@ -84,3 +84,14 @@ export const useChallengeStore = create<ChallengeState>((set) => ({
   version: 0,
   bump: () => set((s) => ({ version: s.version + 1 })),
 }));
+
+type SponsoredState = {
+  /** Bumped after an admin changes an ad. */
+  version: number;
+  bump(): void;
+};
+
+export const useSponsoredStore = create<SponsoredState>((set) => ({
+  version: 0,
+  bump: () => set((s) => ({ version: s.version + 1 })),
+}));

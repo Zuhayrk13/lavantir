@@ -1,13 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFeedPager, useSpots } from '@/data/hooks';
 import { PostCard } from '@/features/feed/PostCard';
+import { SponsoredCard } from '@/features/sponsored/SponsoredCard';
+import { useSponsored } from '@/features/sponsored/useSponsored';
 import { haptics } from '@/lib/haptics';
+import { mixFeed } from '@/lib/sponsored';
 import { Button, Card, ScreenHeader, Segmented, Text, useTheme } from '@/ui';
 
 type Tab = 'all' | 'following';
@@ -19,7 +22,12 @@ export default function FeedScreen() {
   const { posts: visible, loading, error, refresh, loadMore, loadingMore } = useFeedPager({
     scope: tab === 'following' ? 'following' : 'everyone',
   });
-  const { data: spots = [] } = useSpots();
+  const { data: spotList } = useSpots();
+  const spots = useMemo(() => spotList ?? [], [spotList]);
+  const ads = useSponsored();
+  const [turn] = useState(() => Math.random());
+  // The people you follow come without ads.
+  const items = mixFeed(visible, tab === 'all' ? ads : [], spots, turn);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
@@ -58,8 +66,8 @@ export default function FeedScreen() {
         </View>
       </ScreenHeader>
       <FlatList
-        data={visible}
-        keyExtractor={(p) => p.id}
+        data={items}
+        keyExtractor={(item) => (item.kind === 'post' ? item.post.id : `ad-${item.ad.id}`)}
         refreshing={loading && visible.length > 0}
         onRefresh={refresh}
         onEndReached={loadMore}
@@ -95,7 +103,11 @@ export default function FeedScreen() {
         }
         renderItem={({ item, index }) => (
           <Animated.View entering={FadeInDown.delay(Math.min(index, 5) * 70).duration(450)}>
-            <PostCard post={item} spot={spots.find((s) => s.id === item.spotId)} />
+            {item.kind === 'post' ? (
+              <PostCard post={item.post} spot={spots.find((s) => s.id === item.post.spotId)} />
+            ) : (
+              <SponsoredCard ad={item.ad} near={spots.find((s) => s.id === item.ad.spotId)?.name} />
+            )}
           </Animated.View>
         )}
       />

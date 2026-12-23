@@ -224,6 +224,7 @@ export function withOffline(
     lists: { ...inner.lists, get: (userId, name) => read(`${userId}:list:${name}`, () => inner.lists.get(userId, name)) },
     leaderboard: { list: () => read('leaderboard', () => inner.leaderboard.list()) },
     challenges: { ...inner.challenges, mine: (userId) => read(`${userId}:challenges`, () => inner.challenges.mine(userId)) },
+    sponsored: { ...inner.sponsored, active: () => read('sponsored', () => inner.sponsored.active()) },
     feed: {
       ...inner.feed,
       // Only the first page of the two tabs: that is what the feed opens with.

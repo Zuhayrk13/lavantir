@@ -5,9 +5,9 @@ import { toast } from '@/ui/Toast';
 
 import { useSyncStore } from './offline/syncStore';
 import { OfflineError } from './repositories';
-import type { FeedQuery, NewChallenge, NewRestaurantInput, NewSpotInput, ReportReason, Repositories, UserListName } from './repositories';
+import type { FeedQuery, NewChallenge, NewRestaurantInput, NewSpotInput, ReportReason, Repositories, SponsoredInput, UserListName } from './repositories';
 import type { FeedPost, LngLat } from './types';
-import { useAdminStore, useChallengeStore, useDiscoveryStore, useFeedStore, useListsStore, useSession } from './session';
+import { useAdminStore, useChallengeStore, useDiscoveryStore, useFeedStore, useListsStore, useSession, useSponsoredStore } from './session';
 
 export { useRepositories } from './DataProvider';
 export { useSession } from './session';
@@ -303,6 +303,36 @@ export function useAdminActions() {
     },
     updateSpot: (id: string, patch: Parameters<Repositories['admin']['updateSpot']>[1]) =>
       after(repos.admin.updateSpot(id, patch)),
+  };
+}
+
+/** Ads running today. Without them the app is simply free of ads, so errors stay quiet. */
+export const useActiveSponsored = () => {
+  const version = useSponsoredStore((s) => s.version);
+  return useAsync((r) => r.sponsored.active(), [version]);
+};
+
+/** For admins: every ad with its numbers. */
+export const useAllSponsored = () => {
+  const version = useSponsoredStore((s) => s.version);
+  return useAsync((r) => r.sponsored.all(), [], version);
+};
+
+export function useSponsoredActions() {
+  const repos = useRepositories();
+  const user = useSession((s) => s.user);
+  const bump = useSponsoredStore((s) => s.bump);
+  const after = async (work: Promise<void>) => {
+    await work;
+    bump();
+  };
+  return {
+    save: async (input: SponsoredInput, id?: string) => {
+      if (!user) throw new Error('Please log in again.');
+      await after(repos.sponsored.save(user.id, input, id));
+    },
+    setPaused: (id: string, paused: boolean) => after(repos.sponsored.setPaused(id, paused)),
+    remove: (id: string) => after(repos.sponsored.remove(id)),
   };
 }
 

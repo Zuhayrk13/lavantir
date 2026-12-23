@@ -197,3 +197,49 @@ test('no signal and a clear refusal are told apart', async () => {
   await expect(discoveries.discover('u1', 's1', [57.4, -20.4])).rejects.toBeInstanceOf(OfflineError);
   await expect(discoveries.discover('u1', 's1', [57.4, -20.4])).rejects.toBeInstanceOf(RefusedError);
 });
+
+describe('sponsored posts', () => {
+  const input = {
+    businessName: 'Tantine', body: 'Mine frit', action: 'whatsapp' as const, target: '+23051234567',
+    startsOn: '2026-12-23', endsOn: '2027-01-21',
+  };
+  /** A table whose every call ends in `result`. */
+  function setup(result: { data: unknown; error: { message: string } | null }) {
+    const { client, upload, remove } = fakeClient();
+    const calls: [string, unknown][] = [];
+    const query: Record<string, unknown> = { then: (ok: (r: unknown) => unknown) => Promise.resolve(result).then(ok) };
+    for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'lte', 'gte', 'order', 'single']) {
+      query[m] = (arg: unknown) => (calls.push([m, arg]), query);
+    }
+    (client as unknown as { from: unknown }).from = () => query;
+    return { ads: createSupabaseRepositories(config, client).sponsored, calls, upload, remove };
+  }
+
+  test('a new ad uploads its photo first', async () => {
+    const { ads, calls, upload } = setup({ data: null, error: null });
+    await ads.save('u1', { ...input, photoUri: 'file://a.jpg' });
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(calls).toContainEqual(['insert', expect.objectContaining({ business_name: 'Tantine', photo_path: 'u1/photo-0.jpg', spot_id: null })]);
+    await expect(ads.save('u1', input)).rejects.toThrow('Add a photo.');
+  });
+
+  test('a refused ad leaves no photo behind', async () => {
+    const { ads, remove } = setup({ data: null, error: { message: 'new row violates row-level security policy' } });
+    await expect(ads.save('u1', { ...input, photoUri: 'file://a.jpg' })).rejects.toThrow();
+    expect(remove).toHaveBeenCalledWith(['u1/photo-0.jpg']);
+  });
+
+  test('a new photo replaces the old one; without one the old photo stays', async () => {
+    const { ads, calls, remove } = setup({ data: { photo_path: 'u1/old.jpg' }, error: null });
+    await ads.save('u1', input, 'ad1');
+    expect(remove).not.toHaveBeenCalled();
+    expect(calls.find(([m]) => m === 'update')?.[1]).not.toHaveProperty('photo_path');
+    await ads.save('u1', { ...input, photoUri: 'file://b.jpg' }, 'ad1');
+    expect(remove).toHaveBeenCalledWith(['u1/old.jpg']);
+  });
+
+  test('before the database update, the admin page says what to do', async () => {
+    const { ads } = setup({ data: null, error: { message: "Could not find the table 'public.sponsored_posts' in the schema cache" } });
+    await expect(ads.all()).rejects.toThrow(/latest update/);
+  });
+});

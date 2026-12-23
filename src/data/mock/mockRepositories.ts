@@ -1,6 +1,7 @@
 import { AuthError, type AdminReport, type ReportReason, type Repositories } from '@/data/repositories';
-import type { Discovery, FeedPost, LeaderboardEntry, Restaurant, Spot, User, UserStats } from '@/data/types';
+import type { Discovery, FeedPost, LeaderboardEntry, Restaurant, SponsoredReport, Spot, User, UserStats } from '@/data/types';
 import { distanceMeters } from '@/lib/geo';
+import { sponsoredStatus } from '@/lib/sponsored';
 
 import { createMockChallenges } from './mockChallenges';
 import { SEED_FEED } from './seed/feed';
@@ -45,6 +46,9 @@ export function createMockRepositories(): Repositories {
   const submitted = async () => asArray<Spot>(await readJson('submitted-spots', []));
   const suggested = async () => asArray<Restaurant>(await readJson('suggested-restaurants', []));
   const reports = async () => asArray<StoredReport>(await readJson('reports', []));
+  const sponsored = async () => asArray<SponsoredReport>(await readJson('sponsored', []));
+  const setSponsored = async (id: string, change: (ad: SponsoredReport) => SponsoredReport) =>
+    writeJson('sponsored', (await sponsored()).map((ad) => (ad.id === id ? change(ad) : ad)));
   const me = async () => readJson<string | null>('session', null);
   const blockedBy = async (userId: string) => asArray<string>(await readJson(`blocks:${userId}`, []));
   const blockedEitherWay = async (userId: string | null, otherId: string) =>
@@ -74,6 +78,19 @@ export function createMockRepositories(): Repositories {
 
   return {
     challenges: challenges.repository,
+    sponsored: {
+      active: async () => (await sponsored()).filter((ad) => sponsoredStatus(ad) === 'running'),
+      count: (id, tapped) => setSponsored(id, (ad) => (tapped ? { ...ad, taps: ad.taps + 1 } : { ...ad, views: ad.views + 1 })),
+      all: sponsored,
+      async save(_userId, { photoUri, ...input }, id) {
+        if (id) return setSponsored(id, (ad) => ({ ...ad, ...input, photoUrl: photoUri ?? ad.photoUrl }));
+        if (!photoUri) throw new Error('Add a photo.');
+        const ad: SponsoredReport = { ...input, id: newId('ad'), photoUrl: photoUri, paused: false, views: 0, taps: 0 };
+        await writeJson('sponsored', [ad, ...(await sponsored())]);
+      },
+      setPaused: (id, paused) => setSponsored(id, (ad) => ({ ...ad, paused })),
+      remove: async (id) => writeJson('sponsored', (await sponsored()).filter((ad) => ad.id !== id)),
+    },
     spots: {
       list: visibleSpots,
       get: async (id) => (await allSpots()).find((s) => s.id === id) ?? null,

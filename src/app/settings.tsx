@@ -209,6 +209,12 @@ export default function SettingsScreen() {
               title="Review queue"
               subtitle="New spots, restaurants, reported posts and imported places to check"
               onPress={() => router.push('/admin')}
+            />
+            <Row
+              icon="megaphone-outline"
+              title="Sponsored posts"
+              subtitle="Ads from local businesses, with their views and taps"
+              onPress={() => router.push('/sponsored')}
               last
             />
           </Section>
